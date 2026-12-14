@@ -47,6 +47,28 @@
       <button id="ignition" class="pill">Start engine</button>
     </section>
 
+    <section class="drive">
+      <div class="drivehead">
+        <div>
+          <h2>Drive Sync</h2>
+          <p class="muted">The engine sound follows the car's speed: louder and higher-revving as you speed up, quieter when you ease off. It reads speed from the browser's location, so allow location access when asked.</p>
+        </div>
+        <div class="seg" id="units"><button data-u="kmh" class="on">km/h</button><button data-u="mph">mph</button></div>
+      </div>
+      <div class="dash">
+        <div class="gauge"><span id="dSpeed">0</span><small id="dUnit">km/h</small></div>
+        <div class="gauge"><span id="dGear">N</span><small>gear</small></div>
+        <div class="gauge"><span id="dRpm">0</span><small>rpm</small></div>
+        <div class="bar"><div id="dVol"></div><small>engine volume</small></div>
+      </div>
+      <div class="drivectl">
+        <button id="driveBtn" class="pill big2">Start Drive Sync</button>
+        <label class="sim"><input type="checkbox" id="simOn" /> Test mode (no GPS)</label>
+        <input id="simSpeed" type="range" min="0" max="180" step="1" value="0" disabled />
+      </div>
+      <p id="dStatus" class="muted small"></p>
+    </section>
+
     <section class="howto">
       <h2>Put these sounds on your car's USB drive</h2>
       <p class="muted">Open this site on a computer, tap the download icon on any tile, then copy the file to a USB drive formatted as exFAT or FAT32.</p>

@@ -4,6 +4,7 @@ A touch-friendly soundboard built for a car's touchscreen browser. Tap a tile an
 
 - **24 sounds** (engines, horns, lock chimes, sci-fi, fun). They are all generated live with the Web Audio API, so there are no audio files to host or license.
 - **Rev Pad**: hold the dial to rev a V8, bike or turbo engine.
+- **Drive Sync**: the engine sound follows the car's real speed from the browser's GPS. It gets louder and revs higher as you accelerate, shifts through 6 fake gears, and quiets down when you coast or brake. **Test mode** has a speed slider so you can try it while parked.
 - **Loop**, **volume** and **Stop all** controls, plus **Favorites** (saved in the browser).
 - **WAV downloads** for the USB drive: a custom lock sound (`LockChime.wav` at the top level of the drive) and Boombox sounds (in a `Boombox/` folder).
 
@@ -27,7 +28,7 @@ Or from the command line: `npm i -g vercel && vercel --prod`.
 
 ## Use it in the car
 
-Open the car's web browser, go to your Vercel URL and bookmark it. Audio plays only while the car is in Park.
+Open the car's web browser, go to your Vercel URL and bookmark it. For Drive Sync, allow location access when the browser asks. Whether the in-car browser keeps playing audio while driving depends on the car's software version, so test it on a short drive.
 
 ## Add your own sound
 
