@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d10" />
+  <title>Vroom — In-Car Soundboard</title>
+  <meta name="description" content="A touch-friendly soundboard that plays through your car's speakers from the in-car browser, with free lock-chime and Boombox WAV downloads." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e23b3b'/%3E%3Cpath d='M7 20h3l3-8 3 12 3-9 2 5h4' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e23b3b"/><path d="M7 20h3l3-8 3 12 3-9 2 5h4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Vroom</span>
+    </div>
+    <div class="controls">
+      <label class="vol">
+        <span>Volume</span>
+        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" />
+      </label>
+      <button id="loop" class="pill" aria-pressed="false">Loop</button>
+      <button id="stop" class="pill stop">Stop all</button>
+    </div>
+  </header>
+
+  <nav id="tabs" class="tabs" role="tablist"></nav>
+
+  <main>
+    <section id="grid" class="grid" aria-live="polite"></section>
+
+    <section class="revpad">
+      <div>
+        <h2>Rev Pad</h2>
+        <p>Press and hold to rev. Let go to drop back to idle.</p>
+        <div class="seg" id="revType">
+          <button data-base="42" class="on">V8</button>
+          <button data-base="70">Bike</button>
+          <button data-base="55">Turbo</button>
+        </div>
+      </div>
+      <button id="rev" class="revbtn" aria-label="Hold to rev">
+        <span class="needle" id="needle"></span>
+        <span class="revlabel">HOLD</span>
+      </button>
+      <button id="ignition" class="pill">Start engine</button>
+    </section>
+
+    <section class="howto">
+      <h2>Put these sounds on your car's USB drive</h2>
+      <p class="muted">Open this site on a computer, tap the download icon on any tile, then copy the file to a USB drive formatted as exFAT or FAT32.</p>
+      <div class="cols">
+        <div>
+          <h3>Custom lock sound</h3>
+          <ol>
+            <li>Choose <b>Lock sound</b> in the download menu. The file is saved as <code>LockChime.wav</code>.</li>
+            <li>Put it in the <b>top level</b> of the USB drive, not inside a folder.</li>
+            <li>In the car: <b>Toybox → Lock Sound → USB</b>.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Boombox (external speaker)</h3>
+          <ol>
+            <li>Choose <b>Boombox</b> in the download menu.</li>
+            <li>Make a folder named <code>Boombox</code> at the top level of the drive and put the files in it.</li>
+            <li>In the car: <b>Toybox → Boombox</b>, then pick your sound.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="muted small">The in-car browser only plays audio while the car is in Park. Which features are available depends on the model and software version. Vroom is an independent fan project and is not affiliated with any car maker.</p>
+    </section>
+  </main>
+
+  <dialog id="dl">
+    <form method="dialog">
+      <h3 id="dlTitle">Download</h3>
+      <p class="muted">A 16-bit mono WAV file.</p>
+      <div class="dlbtns">
+        <button value="lock" class="pill big">Lock sound<small>LockChime.wav</small></button>
+        <button value="boombox" class="pill big">Boombox<small id="dlName">sound.wav</small></button>
+      </div>
+      <button value="cancel" class="pill ghost">Cancel</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
