@@ -32,6 +32,7 @@
         <div>
           <h2>Drive Sync</h2>
           <p class="muted">The engine sound follows the car's speed: louder and higher-revving as you speed up, quieter when you ease off. It reads speed from the browser's location, so allow location access when asked.</p>
+          <div class="engchip">Engine: <b class="engname"></b> <span class="muted">· tap any sound below to change it</span></div>
         </div>
         <div class="seg" id="units"><button data-u="kmh" class="on">km/h</button><button data-u="mph">mph</button></div>
       </div>
@@ -52,10 +53,7 @@
       <div>
         <h2>Rev Pad</h2>
         <p>Press and hold to rev. Let go to drop back to idle.</p>
-        <div class="seg" id="revType">
-          <button data-engine="v8" class="on">V8</button>
-          <button data-engine="turbo">Turbo</button>
-        </div>
+        <div class="engchip">Engine: <b class="engname"></b></div>
       </div>
       <button id="rev" class="revbtn" aria-label="Hold to rev">
         <span class="needle" id="needle"></span>

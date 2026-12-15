@@ -74,10 +74,12 @@ function renderGrid() {
     el.style.setProperty('--dur', s.dur + 's');
     el.setAttribute('role', 'button');
     el.innerHTML = `
+      <div class="badge">Drive engine</div>
       <div class="ico">${svg(s.id === 'hyper' ? ICONS.bolt : ICONS.engine)}</div>
       <div><div class="name">${s.name}</div><div class="meta">${s.dur.toFixed(1)} s</div></div>
       <div class="prog"></div>`;
     el.addEventListener('click', (e) => {
+      selectEngine(s);
       play(s);
     });
     grid.appendChild(el);
@@ -92,16 +94,27 @@ function setPlaying(id, on, restart) {
 
 // ---------- Rev pad ----------
 let engine = null;
-let engineType = 'v8';
+// The tile you tap last is the engine the Rev Pad and Drive Sync use.
+let engineTile = SOUNDS.find((x) => x.id === localStorage.getItem('vroom:engine')) || SOUNDS[0];
+let engineType = engineTile.engine;
+function showEngine() {
+  document.querySelectorAll('.engname').forEach((el) => (el.textContent = engineTile.name));
+  grid.querySelectorAll('.tile').forEach((el) => el.classList.toggle('selected', el.dataset.id === engineTile.id));
+}
+function selectEngine(s) {
+  if (!s.engine || s.id === engineTile.id) return;
+  const changed = s.engine !== engineType;
+  engineTile = s;
+  engineType = s.engine;
+  localStorage.setItem('vroom:engine', s.id);
+  showEngine();
+  if (!changed) return;
+  if (engine) { toggleEngine(); toggleEngine(); }
+  if (drive) { stopDrive(); startDrive(); }
+}
 const revBtn = document.getElementById('rev');
 const needle = document.getElementById('needle');
 const ign = document.getElementById('ignition');
-document.querySelectorAll('#revType button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('#revType button').forEach((x) => x.classList.toggle('on', x === b));
-  engineType = b.dataset.engine;
-  if (engine) { toggleEngine(); toggleEngine(); }
-  if (drive) { stopDrive(); startDrive(); }
-}));
 async function toggleEngine() {
   const c = audio();
   if (!engine && drive) stopDrive();
@@ -293,3 +306,4 @@ function tick() {
 }
 
 renderGrid();
+showEngine();

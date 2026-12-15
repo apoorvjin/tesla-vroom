@@ -81,3 +81,8 @@ code { background: var(--panel2); padding: 2px 8px; border-radius: 6px; }
 #simSpeed { width: 320px; }
 @media (max-width: 800px) { .dash { grid-template-columns: 1fr 1fr; } }
 .sect { margin: 28px 0 14px; }
+.engchip { display: inline-block; margin-top: 12px; padding: 10px 18px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 16px; }
+.engchip b { color: var(--text); }
+.tile .badge { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; display: none; }
+.tile.selected { border-color: var(--accent); }
+.tile.selected .badge { display: block; }

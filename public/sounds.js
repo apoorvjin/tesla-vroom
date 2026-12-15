@@ -144,6 +144,7 @@ export async function enginesReady(ctx) {
 // ---------- engine controller ----------
 // "mult" is a simple rev scale the page uses: 1 = idle, about 4.4 = near the redline.
 export function buildEngine(ctx, out, type = 'v8') {
+  if (type === 'ev') return evEngine(ctx, out);
   const cfg = ENGINES[type] || ENGINES.v8;
   const toRpm = (m) => (m < 1 ? cfg.idle * Math.max(0, m) : Math.min(cfg.redline, cfg.idle + ((m - 1) / 3.4) * (cfg.redline * 0.92 - cfg.idle)));
   const master = gain(ctx, 0);
@@ -189,6 +190,43 @@ export function buildEngine(ctx, out, type = 'v8') {
     rpmRamp(r, t) { rpm.linearRampToValueAtTime(r, t); },
     ignition(on, t) { ign.setValueAtTime(on ? 1 : 0, t); },
     toRpm,
+  };
+}
+
+// Live electric motor: whine that climbs with motor speed, louder under load, plus road/wind hiss.
+function evEngine(ctx, out) {
+  const cfg = { idle: 400, redline: 16000 };
+  const toRpm = (m) => (m < 1 ? cfg.idle * Math.max(0, m) : Math.min(cfg.redline, cfg.idle + ((m - 1) / 3.4) * (cfg.redline * 0.92 - cfg.idle)));
+  const hz = (r) => 90 + r * 0.11; // motor whine fundamental
+  const master = gain(ctx, 0);
+  const load = gain(ctx, 0.3);
+  const parts = [[1, 'triangle', 0.5], [2, 'sine', 0.22], [3, 'sine', 0.1], [7.5, 'sine', 0.025]].map(([k, type, v]) => {
+    const o = osc(ctx, type, hz(cfg.idle) * k);
+    const g = gain(ctx, v);
+    chain(o, g, load);
+    return [o, k];
+  });
+  const n = noise(ctx);
+  const nf = filt(ctx, 'bandpass', 600, 0.6);
+  const ng = gain(ctx, 0.02);
+  chain(n, nf, ng, master);
+  chain(load, master, out);
+  const each = (fn) => parts.forEach(([o, k]) => fn(o.frequency, k));
+  const noiseFor = (r) => 0.02 + 0.12 * (r / cfg.redline);
+  return {
+    cfg, master, toRpm,
+    start(t) { parts.forEach(([o]) => o.start(t)); n.start(t); },
+    stop(t) { parts.forEach(([o]) => o.stop(t)); n.stop(t); },
+    set(m, t) { const r = toRpm(m); each((p, k) => p.setValueAtTime(hz(r) * k, t)); ng.gain.setValueAtTime(noiseFor(r), t); },
+    ramp(m, t) { const r = toRpm(m); each((p, k) => p.linearRampToValueAtTime(hz(r) * k, t)); ng.gain.linearRampToValueAtTime(noiseFor(r), t); },
+    glide(m, t, tc) {
+      const r = toRpm(m);
+      each((p, k) => { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.setTargetAtTime(hz(r) * k, t, tc); });
+      ng.gain.setTargetAtTime(noiseFor(r), t, tc);
+    },
+    throttle(v, t, tc = 0.05) { load.gain.cancelScheduledValues(t); load.gain.setTargetAtTime(0.15 + 0.85 * v, t, tc); },
+    throttleAt(v, t, tc = 0.05) { load.gain.setTargetAtTime(0.15 + 0.85 * v, t, tc); },
+    rpmAt() {}, rpmRamp() {}, ignition() {},
   };
 }
 
@@ -266,7 +304,7 @@ export const SOUNDS = [
     play: (c, o, t) => clip(c, o, t, 'v8', [[0, 1], [5, 1]]),
   },
   {
-    id: 'hyper', name: 'Electric Launch', dur: 3.5,
+    id: 'hyper', name: 'Electric Launch', engine: 'ev', dur: 3.5,
     play(c, o, t) {
       [1, 1.5, 2.01].forEach((r, i) => {
         tone(c, o, t, { type: i ? 'sine' : 'triangle', freq: 120 * r, freqEnd: 1500 * r, dur: 3.2, vol: 0.18 / (i + 1), a: 0.3, rel: 0.6 });

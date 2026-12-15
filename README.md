@@ -3,7 +3,7 @@
 A touch-friendly engine-sound site for a car's touchscreen browser.
 
 - **9 engine sounds**: V8, V8 cold start, V12, turbo, rally, sport bike, diesel, idle and electric. They are generated live by an engine model (`public/engine-worklet.js`): each cylinder fires into a resonating exhaust pipe in a real firing order, with per-combustion variation, intake roar, turbo spool and blow-off, diesel knock and overrun crackle. There are no audio files to host or license.
-- **Rev Pad**: hold the dial to rev a V8 or turbo engine.
+- **Rev Pad**: hold the dial to rev. Tapping any sound tile also makes that engine the one the Rev Pad and Drive Sync use.
 - **Drive Sync**: the engine sound follows the car's real speed from the browser's GPS. It gets louder and revs higher as you accelerate, shifts through 6 fake gears, and quiets down when you coast or brake. **Test mode** has a speed slider so you can try it while parked.
 - **Loop**, **volume** and **Stop all** controls.
 
