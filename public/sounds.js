@@ -1,284 +1,137 @@
-// Engine sounds. Combustion engines run on a physically inspired model in engine-worklet.js;
-// this file defines the engine types, the controller the page uses, and the scripted clips.
+// Engine sounds from real recordings (CC0, from Freesound.org; see the credits on the page).
+// Tiles play trimmed recordings. The live engine behind the Rev Pad and Drive Sync blends a
+// recorded idle loop and a recorded held-rev loop, pitch-shifting both as the revs change.
 
-// ---------- engine types ----------
-// cyl: cylinders · banks: exhaust bank per cylinder, in firing order · pipes: exhaust length (m)
-// headers: extra header delay per cylinder (s) · pulseDeg: exhaust blow-down width in crank degrees
-// jitter: combustion-to-combustion variation · lope: idle speed wobble · crackle: overrun pops
+const TILES = [
+  { id: 'v8-rev', name: 'V8 Big-Block Rev', file: '/sounds/v8-rev.mp3', dur: 3.8 },
+  { id: 'v8-coldstart', name: 'V8 Cold Start', file: '/sounds/v8-coldstart.mp3', dur: 10.0 },
+  { id: 'v8-openheader', name: 'Open-Header V8s', file: '/sounds/v8-openheader.mp3', dur: 8.5 },
+  { id: 'v8-idle', name: 'V8 Idle Rumble', file: '/sounds/v8-idle.mp3', dur: 9.0 },
+  { id: 'super-revs', name: 'Supercar Revs', file: '/sounds/super-revs.mp3', dur: 9.4 },
+  { id: 'super-start', name: 'Supercar Start-Up', file: '/sounds/super-start.mp3', dur: 7.7 },
+  { id: 'super-launch', name: 'Supercar Launch', file: '/sounds/super-launch.mp3', dur: 11.6 },
+  { id: 'turbo-boxer', name: 'Turbo Boxer Revs', file: '/sounds/turbo-boxer.mp3', dur: 14.5 },
+  { id: 'turbo-dyno', name: 'Turbo Dyno Pull', file: '/sounds/turbo-dyno.mp3', dur: 9.0 },
+  { id: 'bike-revs', name: 'Motorcycle Revs', file: '/sounds/bike-revs.mp3', dur: 12.0 },
+  { id: 'diesel-start', name: 'Diesel Truck Start', file: '/sounds/diesel-start.mp3', dur: 4.5 },
+  { id: 'diesel-rev', name: 'Diesel Truck Rev', file: '/sounds/diesel-rev.mp3', dur: 6.4 },
+];
+
+// ---------- loading ----------
+const CACHE = new WeakMap(); // ctx -> Map(url -> Promise<AudioBuffer>)
+function buffer(ctx, url) {
+  let m = CACHE.get(ctx);
+  if (!m) { m = new Map(); CACHE.set(ctx, m); }
+  if (!m.has(url)) {
+    m.set(url, fetch(url).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).catch((e) => { m.delete(url); throw e; }));
+  }
+  return m.get(url);
+}
+
+export const SOUNDS = TILES.map((t) => ({
+  ...t,
+  load: (ctx) => buffer(ctx, t.file),
+  async play(ctx, out, when) {
+    const b = await buffer(ctx, t.file);
+    const s = ctx.createBufferSource();
+    s.buffer = b;
+    s.connect(out);
+    s.start(when);
+    return s;
+  },
+}));
+
+// ---------- live engine ----------
+// idleRpm / highRpm: the engine speed each loop was recorded at (estimated from its firing frequency).
+// maxRpm: highest speed we pitch the high loop up to before it stops sounding natural.
 export const ENGINES = {
-  v8: { // cross-plane V8: the uneven left/right bank pattern makes the burble
-    cyl: 8, banks: [0, 1, 1, 0, 1, 0, 0, 1], pipes: [1.85, 2.2],
-    headers: [0, 0.0004, 0.0001, 0.0005, 0.0002, 0.0006, 0, 0.0003],
-    bankDelay: [0, 0.0032], bankGain: [1, 0.62], cylVar: 0.18,
-    idle: 720, redline: 6600, pulseDeg: 62, jitter: 0.3, lope: 0.05, crackle: 0.7,
-    intake: 0.18, intakeHz: 450, mech: 0.04, bright: 2400, gain: 1.6,
-    eq: [[70, 5, 0.9], [160, 3, 1.2], [3200, -5, 0.8]],
-  },
-  v12: { // even-firing V12, flat and smooth, screams at the top
-    cyl: 12, banks: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], pipes: [1.4, 1.45],
-    headers: [0, 0.0001, 0.0002, 0.0001, 0, 0.0002, 0.0001, 0, 0.0002, 0.0001, 0, 0.0001],
-    bankDelay: [0, 0.0004], bankGain: [1, 0.96], cylVar: 0.05,
-    idle: 950, redline: 8800, pulseDeg: 48, jitter: 0.12, lope: 0.01, crackle: 0.5,
-    intake: 0.3, intakeHz: 700, mech: 0.05, bright: 5200, gain: 1.5,
-    eq: [[120, 3, 1], [900, 3, 1.4], [2600, 2, 1.2]],
-  },
-  turbo: { // turbo inline-4
-    cyl: 4, banks: [0, 0, 0, 0], pipes: [2.5], headers: [0, 0.0002, 0.0001, 0.0003],
-    cylVar: 0.08, idle: 850, redline: 7000, pulseDeg: 70, jitter: 0.12, lope: 0.015, crackle: 0.35,
-    intake: 0.22, intakeHz: 600, mech: 0.06, bright: 2000, gain: 1.9,
-    turbo: 1, bov: 0.5, eq: [[110, 4, 1], [400, 2, 1.4], [3000, -4, 1]],
-  },
-  boxer: { // turbo flat-4 with unequal-length headers: the off-beat rally rumble
-    cyl: 4, banks: [0, 0, 0, 0], pipes: [2.1], headers: [0, 0.0019, 0.0004, 0.0024],
-    cylVar: 0.12, idle: 850, redline: 7600, pulseDeg: 64, jitter: 0.22, lope: 0.03, crackle: 1,
-    intake: 0.2, intakeHz: 550, mech: 0.05, bright: 2600, gain: 1.8,
-    turbo: 0.8, bov: 0.45, eq: [[95, 5, 1], [300, 2, 1.3], [3500, -3, 1]],
-  },
-  bike: { // high-revving inline-4 motorcycle
-    cyl: 4, banks: [0, 0, 0, 0], pipes: [0.95], headers: [0, 0.0001, 0.0001, 0.0002],
-    cylVar: 0.06, idle: 1250, redline: 13500, pulseDeg: 44, jitter: 0.15, lope: 0.02, crackle: 0.6,
-    intake: 0.45, intakeHz: 900, mech: 0.07, bright: 5500, gain: 1.7,
-    eq: [[200, 3, 1], [1200, 3, 1.3], [4000, 1, 1]],
-  },
-  diesel: { // turbo-diesel inline-6
-    cyl: 6, banks: [0, 0, 0, 0, 0, 0], pipes: [3.4], headers: [0, 0.0002, 0.0001, 0.0003, 0.0001, 0.0002],
-    cylVar: 0.08, idle: 620, redline: 2700, pulseDeg: 80, jitter: 0.1, lope: 0.02, crackle: 0,
-    intake: 0.15, intakeHz: 350, mech: 0.1, knock: 0.22, bright: 1700, gain: 1.9,
-    turbo: 0.7, bov: 0.15, eq: [[60, 5, 1], [140, 3, 1.2], [3800, 3, 1.5]],
-  },
+  v8: { idle: '/sounds/v8-idle-loop.wav', high: '/sounds/v8-high-loop.wav', idleRpm: 573, highRpm: 4450, maxRpm: 6000 },
+  turbo: { idle: '/sounds/turbo-idle-loop.wav', high: '/sounds/turbo-high-loop.wav', idleRpm: 726, highRpm: 2043, maxRpm: 3500 },
 };
 
-// ---------- small Web Audio helpers ----------
-const NOISE = new WeakMap();
-function noiseBuffer(ctx) {
-  let b = NOISE.get(ctx);
-  if (!b) {
-    const len = ctx.sampleRate * 2;
-    b = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = b.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    NOISE.set(ctx, b);
-  }
-  return b;
-}
-function noise(ctx) {
-  const s = ctx.createBufferSource();
-  s.buffer = noiseBuffer(ctx);
-  s.loop = true;
-  return s;
-}
-function osc(ctx, type, freq) {
-  const o = ctx.createOscillator();
-  o.type = type;
-  o.frequency.value = freq;
-  return o;
-}
-function gain(ctx, v = 0) {
-  const g = ctx.createGain();
-  g.gain.value = v;
-  return g;
-}
-function filt(ctx, type, freq, Q = 1, g = 0) {
-  const f = ctx.createBiquadFilter();
-  f.type = type;
-  f.frequency.value = freq;
-  f.Q.value = Q;
-  f.gain.value = g;
-  return f;
-}
-function chain(...nodes) {
-  for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]);
-  return nodes[nodes.length - 1];
-}
-function env(param, t, a, peak, hold, rel) {
-  param.setValueAtTime(0.0001, t);
-  param.linearRampToValueAtTime(peak, t + a);
-  param.setValueAtTime(peak, t + a + hold);
-  param.exponentialRampToValueAtTime(0.0001, t + a + hold + rel);
-}
-function tone(ctx, out, t, { type = 'sine', freq, freqEnd, dur, vol = 0.3, a = 0.005, rel = 0.05 }) {
-  const o = osc(ctx, type, freq);
-  if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
-  const g = gain(ctx);
-  env(g.gain, t, a, vol, Math.max(0, dur - a - rel), rel);
-  chain(o, g, out);
-  o.start(t);
-  o.stop(t + dur + 0.05);
-}
-
-// A short stereo "street" reverb so the engine sits in a space instead of inside your head.
-const IR = new WeakMap();
-function impulse(ctx) {
-  let b = IR.get(ctx);
-  if (!b) {
-    const len = Math.round(ctx.sampleRate * 0.9);
-    b = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5);
-      [0.011, 0.019, 0.027, 0.041].forEach((s, k) => { d[Math.round(s * ctx.sampleRate) + ch * 37] += 0.6 / (k + 1); });
-    }
-    IR.set(ctx, b);
-  }
-  return b;
-}
-
-// ---------- loading the engine model ----------
-const READY = new WeakMap();
 export function loadEngines(ctx) {
-  if (!ctx.audioWorklet) return Promise.resolve(false);
-  let p = READY.get(ctx);
-  if (!p) {
-    p = ctx.audioWorklet.addModule('/engine-worklet.js').then(() => true, () => false);
-    READY.set(ctx, p);
-  }
-  return p;
+  return Promise.all(Object.values(ENGINES).flatMap((e) => [buffer(ctx, e.idle), buffer(ctx, e.high)]));
 }
-let modelOk = new WeakMap();
 export async function enginesReady(ctx) {
-  const ok = await loadEngines(ctx);
-  modelOk.set(ctx, ok);
-  return ok;
+  try { await loadEngines(ctx); return true; } catch { return false; }
 }
 
-// ---------- engine controller ----------
-// "mult" is a simple rev scale the page uses: 1 = idle, about 4.4 = near the redline.
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// "mult" is the rev scale the page uses: 1 = idle, about 4.4 = near the top.
 export function buildEngine(ctx, out, type = 'v8') {
   const cfg = ENGINES[type] || ENGINES.v8;
-  const toRpm = (m) => (m < 1 ? cfg.idle * Math.max(0, m) : Math.min(cfg.redline, cfg.idle + ((m - 1) / 3.4) * (cfg.redline * 0.92 - cfg.idle)));
-  const master = gain(ctx, 0);
+  const toRpm = (m) => (m <= 1 ? cfg.idleRpm * Math.max(0, m) : cfg.idleRpm + ((m - 1) / 3.4) * (cfg.maxRpm - cfg.idleRpm));
 
-  if (!modelOk.get(ctx)) return fallbackEngine(ctx, out, master, toRpm);
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  const load = ctx.createGain();
+  const tone = ctx.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.Q.value = 0.5;
+  const layers = ['idle', 'high'].map(() => {
+    const src = ctx.createBufferSource();
+    src.loop = true;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    src.connect(g).connect(tone);
+    return { src, g };
+  });
+  tone.connect(load).connect(master).connect(out);
 
-  const node = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: cfg });
-  const rpm = node.parameters.get('rpm');
-  const thr = node.parameters.get('throttle');
-  const ign = node.parameters.get('ignition');
-  rpm.value = cfg.idle;
-  thr.value = 0;
+  let rpm = cfg.idleRpm, target = cfg.idleRpm, tc = 0.2;
+  let thr = 0, thrTarget = 0, thrTc = 0.05;
+  let timer = null, last = 0, started = false;
 
-  let last = node;
-  cfg.eq.forEach(([f, g, q]) => { const e = filt(ctx, 'peaking', f, q, g); last.connect(e); last = e; });
-  last.connect(master);
-  const rev = ctx.createConvolver();
-  rev.buffer = impulse(ctx);
-  const wet = gain(ctx, 0.14);
-  master.connect(out);
-  chain(master, rev, wet, out);
-
-  return {
-    cfg, master,
-    start() {},
-    stop(t) {
-      const ms = Math.max(0, (t - ctx.currentTime) * 1000) + 200;
-      setTimeout(() => { node.port.postMessage('stop'); node.disconnect(); master.disconnect(); wet.disconnect(); }, ms);
-    },
-    set(m, t) { rpm.setValueAtTime(toRpm(m), t); },
-    ramp(m, t) { rpm.linearRampToValueAtTime(toRpm(m), t); },
-    glide(m, t, tc) {
-      rpm.cancelScheduledValues(t);
-      rpm.setValueAtTime(rpm.value, t);
-      rpm.setTargetAtTime(toRpm(m), t, tc);
-    },
-    throttle(v, t, tc = 0.03) {
-      thr.cancelScheduledValues(t);
-      thr.setTargetAtTime(Math.max(0, Math.min(1, v)), t, tc);
-    },
-    throttleAt(v, t, tc = 0.03) { thr.setTargetAtTime(v, t, tc); },
-    rpmAt(r, t) { rpm.setValueAtTime(r, t); },
-    rpmRamp(r, t) { rpm.linearRampToValueAtTime(r, t); },
-    ignition(on, t) { ign.setValueAtTime(on ? 1 : 0, t); },
-    toRpm,
-  };
-}
-
-// Simple oscillator engine for browsers without AudioWorklet.
-function fallbackEngine(ctx, out, master, toRpm) {
-  const o1 = osc(ctx, 'sawtooth', 40), o2 = osc(ctx, 'square', 20);
-  const lp = filt(ctx, 'lowpass', 400, 2);
-  o1.connect(lp); o2.connect(lp);
-  chain(lp, master, out);
-  const f = (m) => toRpm(m) / 60 * 2;
-  const params = [[o1.frequency, 1], [o2.frequency, 0.5], [lp.frequency, 8]];
-  const noop = () => {};
-  return {
-    master, cfg: {},
-    start(t) { o1.start(t); o2.start(t); },
-    stop(t) { o1.stop(t); o2.stop(t); },
-    set(m, t) { params.forEach(([p, k]) => p.setValueAtTime(f(m) * k, t)); },
-    ramp(m, t) { params.forEach(([p, k]) => p.linearRampToValueAtTime(f(m) * k, t)); },
-    glide(m, t, tc) { params.forEach(([p, k]) => { p.cancelScheduledValues(t); p.setTargetAtTime(f(m) * k, t, tc); }); },
-    throttle: noop, throttleAt: noop, rpmAt: noop, rpmRamp: noop, ignition: noop, toRpm,
-  };
-}
-
-// Play a scripted clip: curve is [[time, revs]...]. Throttle follows the curve:
-// open while revs climb, shut while they fall (which brings the pops and blow-off), light when steady.
-function clip(ctx, out, t, type, curve, vol = 0.8, { ignitionAt = 0 } = {}) {
-  const e = buildEngine(ctx, out, type);
-  const end = curve[curve.length - 1][0];
-  e.set(curve[0][1], t);
-  curve.slice(1).forEach(([time, m]) => e.ramp(m, t + time));
-  for (let i = 0; i < curve.length - 1; i++) {
-    const d = curve[i + 1][1] - curve[i][1];
-    e.throttleAt(d > 0.05 ? 1 : d < -0.05 ? 0 : 0.12, t + curve[i][0], 0.02);
+  function apply() {
+    const now = ctx.currentTime;
+    const dt = Math.max(0, now - last);
+    last = now;
+    rpm += (target - rpm) * (1 - Math.exp(-dt / Math.max(tc, 0.01)));
+    thr += (thrTarget - thr) * (1 - Math.exp(-dt / Math.max(thrTc, 0.01)));
+    // Blend from the idle recording to the held-rev recording as revs climb.
+    const lo = cfg.idleRpm * 1.2, hi = cfg.highRpm * 0.85;
+    let x = clamp((rpm - lo) / (hi - lo), 0, 1);
+    x = x * x * (3 - 2 * x);
+    const [idle, high] = layers;
+    idle.src.playbackRate.setTargetAtTime(clamp(rpm / cfg.idleRpm, 0.3, 2.2), now, 0.03);
+    high.src.playbackRate.setTargetAtTime(clamp(rpm / cfg.highRpm, 0.4, 1.8), now, 0.03);
+    idle.g.gain.setTargetAtTime(Math.cos((x * Math.PI) / 2), now, 0.04);
+    high.g.gain.setTargetAtTime(Math.sin((x * Math.PI) / 2), now, 0.04);
+    // Throttle: open and loud on the gas, muffled and softer when coasting.
+    tone.frequency.setTargetAtTime(1500 + 10000 * thr, now, 0.05);
+    load.gain.setTargetAtTime(0.65 + 0.35 * thr, now, 0.05);
   }
-  e.throttleAt(0, t + end - 0.1, 0.05);
-  if (ignitionAt) { e.ignition(false, t); e.ignition(true, t + ignitionAt); }
-  env(e.master.gain, t, 0.05, vol, end - 0.45, 0.4);
-  e.start(t);
-  e.stop(t + end + 0.1);
-  return e;
+
+  const toTime = (t) => Math.max(0, t - ctx.currentTime);
+  return {
+    cfg, master, toRpm,
+    async start() {
+      const [bi, bh] = await Promise.all([buffer(ctx, cfg.idle), buffer(ctx, cfg.high)]);
+      layers[0].src.buffer = bi;
+      layers[1].src.buffer = bh;
+      // Start each loop at a random point so repeats don't line up.
+      layers.forEach((l) => l.src.start(ctx.currentTime, Math.random() * l.src.buffer.duration));
+      started = true;
+      last = ctx.currentTime;
+      apply();
+      timer = setInterval(apply, 30);
+    },
+    stop(t) {
+      setTimeout(() => {
+        clearInterval(timer);
+        if (started) layers.forEach((l) => { try { l.src.stop(); } catch {} });
+        master.disconnect();
+      }, toTime(t) * 1000 + 100);
+    },
+    set(m) { rpm = target = toRpm(m); },
+    ramp(m, t) { target = toRpm(m); tc = Math.max(0.05, toTime(t) / 3); },
+    glide(m, _t, k) { target = toRpm(m); tc = k; },
+    throttle(v, _t, k = 0.05) { thrTarget = clamp(v, 0, 1); thrTc = k; },
+    throttleAt(v, t, k = 0.05) { setTimeout(() => { thrTarget = clamp(v, 0, 1); thrTc = k; }, toTime(t) * 1000); },
+    ignition() {},
+  };
 }
 
-// ---------- clips shown on the page ----------
-export const SOUNDS = [
-  {
-    id: 'v8', name: 'V8 Muscle Rev', engine: 'v8', dur: 4.5,
-    play: (c, o, t) => clip(c, o, t, 'v8', [[0, 1], [0.8, 1], [1.25, 3.4], [1.7, 1.3], [2.2, 3.9], [2.55, 3.8], [3.2, 1.2], [4.5, 1]]),
-  },
-  {
-    id: 'coldstart', name: 'V8 Cold Start', engine: 'v8', dur: 5,
-    play: (c, o, t) => clip(c, o, t, 'v8', [[0, 0.25], [0.9, 0.25], [1.15, 2.6], [1.8, 1.7], [3, 1.25], [5, 1.15]], 0.8, { ignitionAt: 0.95 }),
-  },
-  {
-    id: 'v12', name: 'V12 Supercar', engine: 'v12', dur: 4.5,
-    play: (c, o, t) => clip(c, o, t, 'v12', [[0, 1], [0.5, 1], [1.3, 4.3], [1.42, 3.1], [2.2, 4.4], [2.32, 3.3], [3.1, 4.4], [3.6, 1.6], [4.5, 1]]),
-  },
-  {
-    id: 'turbo', name: 'Turbo Blow-Off', engine: 'turbo', dur: 4,
-    play: (c, o, t) => clip(c, o, t, 'turbo', [[0, 1], [0.4, 1], [1.9, 4.2], [2.05, 2], [2.9, 1.2], [4, 1]]),
-  },
-  {
-    id: 'rally', name: 'Rally Throttle Blips', engine: 'boxer', dur: 4,
-    play: (c, o, t) => clip(c, o, t, 'boxer', [[0, 1], [0.4, 1], [0.6, 3.3], [0.95, 1.3], [1.3, 1.3], [1.5, 3.8], [1.85, 1.3], [2.2, 1.3], [2.45, 4.2], [2.9, 1.2], [4, 1]]),
-  },
-  {
-    id: 'bike', name: 'Sport Bike', engine: 'bike', dur: 4,
-    play: (c, o, t) => clip(c, o, t, 'bike', [[0, 1], [0.4, 1], [1.0, 4.2], [1.12, 2.9], [1.8, 4.3], [1.92, 3.2], [2.7, 4.4], [3.2, 1.4], [4, 1]]),
-  },
-  {
-    id: 'diesel', name: 'Diesel Truck', engine: 'diesel', dur: 4.5,
-    play: (c, o, t) => clip(c, o, t, 'diesel', [[0, 1], [0.7, 1], [2.2, 3.6], [2.6, 3.4], [3.3, 1.3], [4.5, 1]]),
-  },
-  {
-    id: 'idle', name: 'Idle Rumble', engine: 'v8', dur: 5,
-    play: (c, o, t) => clip(c, o, t, 'v8', [[0, 1], [5, 1]]),
-  },
-  {
-    id: 'hyper', name: 'Electric Launch', dur: 3.5,
-    play(c, o, t) {
-      [1, 1.5, 2.01].forEach((r, i) => {
-        tone(c, o, t, { type: i ? 'sine' : 'triangle', freq: 120 * r, freqEnd: 1500 * r, dur: 3.2, vol: 0.18 / (i + 1), a: 0.3, rel: 0.6 });
-      });
-      const n = noise(c);
-      const f = filt(c, 'bandpass', 400, 0.7);
-      f.frequency.exponentialRampToValueAtTime(5000, t + 3);
-      const g = gain(c);
-      env(g.gain, t, 0.8, 0.12, 1.8, 0.7);
-      chain(n, f, g, o);
-      n.start(t);
-      n.stop(t + 3.5);
-    },
-  },
-];
+// Credits for the recordings used.
+export const CREDITS = [{"user": "Henaway", "title": "Big Block V8 Rev.mp3", "url": "https://freesound.org/s/127980/"}, {"user": "inspire153", "title": "1978 Cadillac Eldorado Biarritz – Engine Start, Exhaust Idle, Revving and Shutdown", "url": "https://freesound.org/s/873856/"}, {"user": "holderall", "title": "Open header V8 cars idling and revving", "url": "https://freesound.org/s/432508/"}, {"user": "Gx3Gary", "title": "CarRumble1.wav", "url": "https://freesound.org/s/133831/"}, {"user": "richwise", "title": "Supercar rev", "url": "https://freesound.org/s/478756/"}, {"user": "JaimeLopes", "title": "Lambo Start Up Sound", "url": "https://freesound.org/s/564373/"}, {"user": "myeclecticself", "title": "Car Engine: Maserati GranTurismo Switch to Sport Mode and Launch", "url": "https://freesound.org/s/585215/"}, {"user": "ulose2piranha", "title": "WRX - Exhaust sounds", "url": "https://freesound.org/s/273334/"}, {"user": "editboy23", "title": "Import car revs on Chassis Dyno with Turbo.wav", "url": "https://freesound.org/s/496171/"}, {"user": "golovlev.sound", "title": "motorcycle, bmw, engine rev, underground, garage.wav", "url": "https://freesound.org/s/632218/"}, {"user": "canucklovingbrit", "title": "Truck-Diesel 10dodge start.mp3", "url": "https://freesound.org/s/478133/"}, {"user": "canucklovingbrit", "title": "Truck-Diesel 10dodge rev.mp3", "url": "https://freesound.org/s/478134/"}, {"user": "marcelweiss", "title": "S63 AMG V8 Engine Revs", "url": "https://freesound.org/s/505321/"}];

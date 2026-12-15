@@ -81,3 +81,5 @@ code { background: var(--panel2); padding: 2px 8px; border-radius: 6px; }
 #simSpeed { width: 320px; }
 @media (max-width: 800px) { .dash { grid-template-columns: 1fr 1fr; } }
 .sect { margin: 28px 0 14px; }
+.credits { margin-top: 32px; color: var(--muted); font-size: 14px; }
+.credits a { color: var(--muted); }

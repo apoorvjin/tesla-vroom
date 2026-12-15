@@ -1,0 +1,161 @@
+{
+ "tiles": [
+  {
+   "id": "v8-rev",
+   "name": "V8 Big-Block Rev",
+   "file": "/sounds/v8-rev.mp3",
+   "dur": 3.8,
+   "source": "127980"
+  },
+  {
+   "id": "v8-coldstart",
+   "name": "V8 Cold Start",
+   "file": "/sounds/v8-coldstart.mp3",
+   "dur": 10.0,
+   "source": "873856"
+  },
+  {
+   "id": "v8-openheader",
+   "name": "Open-Header V8s",
+   "file": "/sounds/v8-openheader.mp3",
+   "dur": 8.5,
+   "source": "432508"
+  },
+  {
+   "id": "v8-idle",
+   "name": "V8 Idle Rumble",
+   "file": "/sounds/v8-idle.mp3",
+   "dur": 9.0,
+   "source": "133831"
+  },
+  {
+   "id": "super-revs",
+   "name": "Supercar Revs",
+   "file": "/sounds/super-revs.mp3",
+   "dur": 9.4,
+   "source": "478756"
+  },
+  {
+   "id": "super-start",
+   "name": "Supercar Start-Up",
+   "file": "/sounds/super-start.mp3",
+   "dur": 7.7,
+   "source": "564373"
+  },
+  {
+   "id": "super-launch",
+   "name": "Supercar Launch",
+   "file": "/sounds/super-launch.mp3",
+   "dur": 11.6,
+   "source": "585215"
+  },
+  {
+   "id": "turbo-boxer",
+   "name": "Turbo Boxer Revs",
+   "file": "/sounds/turbo-boxer.mp3",
+   "dur": 14.5,
+   "source": "273334"
+  },
+  {
+   "id": "turbo-dyno",
+   "name": "Turbo Dyno Pull",
+   "file": "/sounds/turbo-dyno.mp3",
+   "dur": 9.0,
+   "source": "496171"
+  },
+  {
+   "id": "bike-revs",
+   "name": "Motorcycle Revs",
+   "file": "/sounds/bike-revs.mp3",
+   "dur": 12.0,
+   "source": "632218"
+  },
+  {
+   "id": "diesel-start",
+   "name": "Diesel Truck Start",
+   "file": "/sounds/diesel-start.mp3",
+   "dur": 4.5,
+   "source": "478133"
+  },
+  {
+   "id": "diesel-rev",
+   "name": "Diesel Truck Rev",
+   "file": "/sounds/diesel-rev.mp3",
+   "dur": 6.4,
+   "source": "478134"
+  }
+ ],
+ "loops": {
+  "v8-idle-loop": "/sounds/v8-idle-loop.wav",
+  "v8-high-loop": "/sounds/v8-high-loop.wav",
+  "turbo-idle-loop": "/sounds/turbo-idle-loop.wav",
+  "turbo-high-loop": "/sounds/turbo-high-loop.wav"
+ },
+ "credits": {
+  "127980": {
+   "title": "Big Block V8 Rev.mp3",
+   "user": "Henaway",
+   "url": "https://freesound.org/s/127980/"
+  },
+  "873856": {
+   "title": "1978 Cadillac Eldorado Biarritz \u2013 Engine Start, Exhaust Idle, Revving and Shutdown",
+   "user": "inspire153",
+   "url": "https://freesound.org/s/873856/"
+  },
+  "432508": {
+   "title": "Open header V8 cars idling and revving",
+   "user": "holderall",
+   "url": "https://freesound.org/s/432508/"
+  },
+  "133831": {
+   "title": "CarRumble1.wav",
+   "user": "Gx3Gary",
+   "url": "https://freesound.org/s/133831/"
+  },
+  "478756": {
+   "title": "Supercar rev",
+   "user": "richwise",
+   "url": "https://freesound.org/s/478756/"
+  },
+  "564373": {
+   "title": "Lambo Start Up Sound",
+   "user": "JaimeLopes",
+   "url": "https://freesound.org/s/564373/"
+  },
+  "585215": {
+   "title": "Car Engine: Maserati GranTurismo Switch to Sport Mode and Launch",
+   "user": "myeclecticself",
+   "url": "https://freesound.org/s/585215/"
+  },
+  "273334": {
+   "title": "WRX - Exhaust sounds",
+   "user": "ulose2piranha",
+   "url": "https://freesound.org/s/273334/"
+  },
+  "496171": {
+   "title": "Import car revs on Chassis Dyno with Turbo.wav",
+   "user": "editboy23",
+   "url": "https://freesound.org/s/496171/"
+  },
+  "632218": {
+   "title": "motorcycle, bmw, engine rev, underground, garage.wav",
+   "user": "golovlev.sound",
+   "url": "https://freesound.org/s/632218/"
+  },
+  "478133": {
+   "title": "Truck-Diesel 10dodge start.mp3",
+   "user": "canucklovingbrit",
+   "url": "https://freesound.org/s/478133/"
+  },
+  "478134": {
+   "title": "Truck-Diesel 10dodge rev.mp3",
+   "user": "canucklovingbrit",
+   "url": "https://freesound.org/s/478134/"
+  },
+  "505321": {
+   "title": "S63 AMG V8 Engine Revs",
+   "user": "marcelweiss",
+   "url": "https://freesound.org/s/505321/"
+  }
+ }
+}
