@@ -123,39 +123,70 @@ async function toggleEngine() {
     e.master.gain.setTargetAtTime(0, c.currentTime, 0.15);
     e.stop(c.currentTime + 1);
     engine = null;
+    clearInterval(sim.timer);
+    sim.pedal = 0; sim.pressing = false;
     ign.textContent = 'Start engine';
     revBtn.classList.remove('on');
     needle.style.transform = 'rotate(140deg)';
+    revFill.style.height = '0';
+    revLabel.textContent = 'PRESS';
     return;
   }
   await enginesReady(c);
   if (engine) return;
   engine = buildEngine(c, master, engineType);
   const t = c.currentTime;
+  sim.mult = 2.2; // start-up flare, then it settles to idle on its own
   engine.set(2.2, t);
-  engine.ramp(1, t + 0.8);
   engine.master.gain.setValueAtTime(0.0001, t);
   engine.master.gain.linearRampToValueAtTime(0.8, t + 0.15);
-  engine.throttleAt(0.6, t, 0.02);
-  engine.throttleAt(0.05, t + 0.35, 0.1);
   engine.start(t);
+  clearInterval(sim.timer);
+  sim.timer = setInterval(simTick, 30);
   ign.textContent = 'Stop engine';
   revBtn.classList.add('on');
-  needle.style.transform = 'rotate(160deg)';
 }
 ign.addEventListener('click', toggleEngine);
-async function rev(on) {
-  if (!engine) { if (!on) return; await toggleEngine(); }
-  if (!engine) return;
-  const c = audio();
-  engine.glide(on ? 4.2 : 1, c.currentTime, on ? 0.45 : 0.3);
-  engine.throttle(on ? 1 : 0, c.currentTime, on ? 0.03 : 0.02);
-  if (!on) engine.throttleAt(0.05, c.currentTime + 1.2, 0.2);
-  needle.style.transition = on ? 'transform 1.2s ease-out' : 'transform .6s ease-in';
-  needle.style.transform = on ? 'rotate(330deg)' : 'rotate(160deg)';
+// Pedal-style control: finger height on the dial = how far the throttle is pressed.
+// A small engine simulation turns that into revs: they climb faster the harder you press,
+// fall back with inertia when you lift, and bounce off a rev limiter when held flat out.
+const revFill = document.getElementById('revFill');
+const revLabel = document.getElementById('revLabel');
+const LIMIT = 4.4, TOP = 4.6;
+const sim = { mult: 1, pedal: 0, pressing: false, cut: 0, timer: null };
+function pedalFromY(y) {
+  const r = revBtn.getBoundingClientRect();
+  const p = (r.bottom - y) / r.height;
+  return Math.max(0.1, Math.min(1, (p - 0.08) / 0.8));
 }
-revBtn.addEventListener('pointerdown', (e) => { revBtn.setPointerCapture(e.pointerId); rev(true); });
-['pointerup', 'pointercancel'].forEach((ev) => revBtn.addEventListener(ev, () => rev(false)));
+function simTick() {
+  if (!engine) return;
+  const dt = 0.03;
+  const ev = engineType === 'ev';
+  const target = 1 + sim.pedal * (TOP - 1);
+  const tc = target > sim.mult ? 0.16 + 0.3 * (1 - sim.pedal) : 0.55;
+  sim.mult += (target - sim.mult) * (1 - Math.exp(-dt / tc));
+  let thr = sim.pedal;
+  if (!ev && sim.mult >= LIMIT && sim.cut <= 0) sim.cut = 0.07; // hit the limiter: cut fuel briefly
+  if (sim.cut > 0) { sim.cut -= dt; thr = 0; sim.mult -= 3.5 * dt; }
+  if (ev) sim.mult = Math.min(sim.mult, LIMIT);
+  if (!sim.pressing && sim.mult < 1.3) thr = 0.05; // settle back to idle
+  const t = audio().currentTime;
+  engine.glide(sim.mult, t, 0.04);
+  engine.throttle(thr, t, 0.03);
+  needle.style.transform = `rotate(${160 + ((sim.mult - 1) / (TOP - 1)) * 170}deg)`;
+  revFill.style.height = Math.round(sim.pedal * 100) + '%';
+  revLabel.textContent = sim.pressing ? Math.round(sim.pedal * 100) + '%' : 'PRESS';
+}
+async function pedalDown(e) {
+  revBtn.setPointerCapture(e.pointerId);
+  sim.pressing = true;
+  sim.pedal = pedalFromY(e.clientY);
+  if (!engine) await toggleEngine();
+}
+revBtn.addEventListener('pointerdown', pedalDown);
+revBtn.addEventListener('pointermove', (e) => { if (sim.pressing) sim.pedal = pedalFromY(e.clientY); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => revBtn.addEventListener(ev, () => { sim.pressing = false; sim.pedal = 0; }));
 revBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- Drive Sync: engine follows real speed ----------

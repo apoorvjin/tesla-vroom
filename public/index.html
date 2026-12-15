@@ -52,12 +52,13 @@
     <section class="revpad">
       <div>
         <h2>Rev Pad</h2>
-        <p>Press and hold to rev. Let go to drop back to idle.</p>
+        <p>Use it like a pedal: touch low for a light blip, slide up to floor it. Let go to lift off.</p>
         <div class="engchip">Engine: <b class="engname"></b></div>
       </div>
-      <button id="rev" class="revbtn" aria-label="Hold to rev">
+      <button id="rev" class="revbtn" aria-label="Throttle: touch and slide up to rev">
+        <span class="revfill" id="revFill"></span>
         <span class="needle" id="needle"></span>
-        <span class="revlabel">HOLD</span>
+        <span class="revlabel" id="revLabel">PRESS</span>
       </button>
       <button id="ignition" class="pill">Start engine</button>
     </section>

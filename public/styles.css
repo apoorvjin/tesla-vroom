@@ -53,10 +53,10 @@ main { padding: 16px 24px; max-width: 1600px; margin: 0 auto; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .seg button { padding: 12px 22px; min-height: 52px; font-weight: 600; }
 .seg button.on { background: var(--text); color: var(--bg); }
-.revbtn { position: relative; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2b313b, #111418); border: 3px solid var(--line); touch-action: none; }
+.revbtn { position: relative; overflow: hidden; width: 230px; height: 230px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2b313b, #111418); border: 3px solid var(--line); touch-action: none; }
 .revbtn.on { border-color: var(--accent); }
-.revbtn .revlabel { position: absolute; inset: auto 0 34px; font-weight: 800; letter-spacing: 3px; color: var(--muted); }
-.needle { position: absolute; left: 50%; top: 50%; width: 4px; height: 70px; margin-left: -2px; background: var(--accent); border-radius: 2px; transform-origin: 50% 0; transform: rotate(140deg); transition: transform .25s ease-out; }
+.revbtn .revlabel { position: absolute; inset: auto 0 40px; z-index: 1; font-size: 20px; font-weight: 800; letter-spacing: 3px; color: var(--muted); }
+.needle { position: absolute; left: 50%; top: 50%; width: 4px; height: 70px; margin-left: -2px; background: var(--accent); border-radius: 2px; transform-origin: 50% 0; transform: rotate(140deg); transition: transform .06s linear; z-index: 1; }
 
 code { background: var(--panel2); padding: 2px 8px; border-radius: 6px; }
 .muted { color: var(--muted); }
@@ -86,3 +86,4 @@ code { background: var(--panel2); padding: 2px 8px; border-radius: 6px; }
 .tile .badge { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; display: none; }
 .tile.selected { border-color: var(--accent); }
 .tile.selected .badge { display: block; }
+.revfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(to top, rgba(226,59,59,.55), rgba(255,106,61,.25)); transition: height .05s linear; }
