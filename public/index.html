@@ -25,28 +25,7 @@
     </div>
   </header>
 
-  <nav id="tabs" class="tabs" role="tablist"></nav>
-
   <main>
-    <section id="grid" class="grid" aria-live="polite"></section>
-
-    <section class="revpad">
-      <div>
-        <h2>Rev Pad</h2>
-        <p>Press and hold to rev. Let go to drop back to idle.</p>
-        <div class="seg" id="revType">
-          <button data-base="42" class="on">V8</button>
-          <button data-base="70">Bike</button>
-          <button data-base="55">Turbo</button>
-        </div>
-      </div>
-      <button id="rev" class="revbtn" aria-label="Hold to rev">
-        <span class="needle" id="needle"></span>
-        <span class="revlabel">HOLD</span>
-      </button>
-      <button id="ignition" class="pill">Start engine</button>
-    </section>
-
     <section class="drive">
       <div class="drivehead">
         <div>
@@ -67,6 +46,27 @@
         <input id="simSpeed" type="range" min="0" max="180" step="1" value="0" disabled />
       </div>
       <p id="dStatus" class="muted small"></p>
+    </section>
+
+    <nav id="tabs" class="tabs" role="tablist"></nav>
+
+    <section id="grid" class="grid" aria-live="polite"></section>
+
+    <section class="revpad">
+      <div>
+        <h2>Rev Pad</h2>
+        <p>Press and hold to rev. Let go to drop back to idle.</p>
+        <div class="seg" id="revType">
+          <button data-base="42" class="on">V8</button>
+          <button data-base="70">Bike</button>
+          <button data-base="55">Turbo</button>
+        </div>
+      </div>
+      <button id="rev" class="revbtn" aria-label="Hold to rev">
+        <span class="needle" id="needle"></span>
+        <span class="revlabel">HOLD</span>
+      </button>
+      <button id="ignition" class="pill">Start engine</button>
     </section>
 
   </main>
