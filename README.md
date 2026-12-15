@@ -6,7 +6,6 @@ A touch-friendly engine-sound site for a car's touchscreen browser.
 - **Rev Pad**: hold the dial to rev a V8 or turbo engine.
 - **Drive Sync**: the engine sound follows the car's real speed from the browser's GPS. It gets louder and revs higher as you accelerate, shifts through 6 fake gears, and quiets down when you coast or brake. **Test mode** has a speed slider so you can try it while parked.
 - **Loop**, **volume** and **Stop all** controls.
-- **WAV downloads** for the USB drive: a custom lock sound (`LockChime.wav` at the top level of the drive) and Boombox sounds (in a `Boombox/` folder).
 
 It is a static site with no build step and no dependencies. Everything is in `public/`.
 

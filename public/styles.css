@@ -43,11 +43,6 @@ main { padding: 16px 24px; max-width: 1600px; margin: 0 auto; }
 .tile.playing { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(226,59,59,.35), 0 10px 30px rgba(226,59,59,.18); }
 .tile.playing .prog { animation: prog var(--dur) linear forwards; }
 @keyframes prog { to { width: 100%; } }
-.tile .acts { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
-.tile .acts button { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); font-size: 22px; }
-.tile .acts button:active { background: rgba(255,255,255,.08); }
-.tile .acts .fav.on { color: #ffc940; }
-.tile .acts svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .toprow { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(300px, 1fr); gap: 16px; align-items: stretch; margin-top: 4px; }
 .toprow > section { margin-top: 0; }
@@ -67,12 +62,6 @@ code { background: var(--panel2); padding: 2px 8px; border-radius: 6px; }
 .muted { color: var(--muted); }
 .small { font-size: 15px; }
 
-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; width: min(480px, 92vw); }
-dialog::backdrop { background: rgba(0,0,0,.6); }
-dialog h3 { margin: 0; }
-.dlbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
-.pill.big { display: flex; flex-direction: column; align-items: center; border-radius: 14px; padding: 16px; }
-.pill.big small { color: var(--muted); font-weight: 400; font-size: 14px; margin-top: 4px; }
 
 .drive { margin-top: 4px; padding: 24px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
 .drive h2 { margin: 0 0 4px; }

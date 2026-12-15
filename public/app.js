@@ -5,7 +5,6 @@ const ICONS = {
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
 };
 const svg = (paths) => `<svg viewBox="0 0 24 24">${paths}</svg>`;
-const DL_ICON = '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>';
 
 // ---------- audio graph ----------
 let ctx, master;
@@ -74,12 +73,8 @@ function renderGrid() {
     el.innerHTML = `
       <div class="ico">${svg(s.id === 'hyper' ? ICONS.bolt : ICONS.engine)}</div>
       <div><div class="name">${s.name}</div><div class="meta">${s.dur.toFixed(1)} s</div></div>
-      <div class="acts">
-        <button class="dl" aria-label="Download">${svg(DL_ICON)}</button>
-      </div>
       <div class="prog"></div>`;
     el.addEventListener('click', (e) => {
-      if (e.target.closest('.dl')) return openDownload(s);
       play(s);
     });
     grid.appendChild(el);
@@ -91,48 +86,6 @@ function setPlaying(id, on, restart) {
   el.classList.remove('playing');
   if (on) { if (restart) void el.offsetWidth; el.classList.add('playing'); }
 }
-
-// ---------- WAV export ----------
-async function renderWav(sound) {
-  const rate = 44100;
-  const off = new OfflineAudioContext(1, Math.ceil((sound.dur + 0.25) * rate), rate);
-  const g = off.createGain();
-  g.connect(off.destination);
-  sound.play(off, g, 0.02);
-  const buf = await off.startRendering();
-  const data = buf.getChannelData(0);
-  let peak = 0;
-  for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
-  const norm = peak > 0 ? 0.9 / peak : 1;
-  const out = new DataView(new ArrayBuffer(44 + data.length * 2));
-  const str = (o, s) => [...s].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
-  str(0, 'RIFF'); out.setUint32(4, 36 + data.length * 2, true); str(8, 'WAVE');
-  str(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
-  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
-  str(36, 'data'); out.setUint32(40, data.length * 2, true);
-  for (let i = 0; i < data.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i] * norm)) * 0x7fff, true);
-  return new Blob([out], { type: 'audio/wav' });
-}
-const dialog = document.getElementById('dl');
-let dlSound;
-const slug = (s) => s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.wav';
-function openDownload(s) {
-  dlSound = s;
-  document.getElementById('dlTitle').textContent = s.name;
-  document.getElementById('dlName').textContent = slug(s);
-  dialog.showModal();
-}
-dialog.addEventListener('close', async () => {
-  const kind = dialog.returnValue;
-  if (kind !== 'lock' && kind !== 'boombox') return;
-  const blob = await renderWav(dlSound);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = kind === 'lock' ? 'LockChime.wav' : slug(dlSound);
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-});
 
 // ---------- Rev pad ----------
 let engine = null;
