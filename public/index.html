@@ -26,6 +26,7 @@
   </header>
 
   <main>
+    <div class="toprow">
     <section class="drive">
       <div class="drivehead">
         <div>
@@ -47,18 +48,12 @@
       </div>
       <p id="dStatus" class="muted small"></p>
     </section>
-
-    <nav id="tabs" class="tabs" role="tablist"></nav>
-
-    <section id="grid" class="grid" aria-live="polite"></section>
-
     <section class="revpad">
       <div>
         <h2>Rev Pad</h2>
         <p>Press and hold to rev. Let go to drop back to idle.</p>
         <div class="seg" id="revType">
           <button data-base="42" class="on">V8</button>
-          <button data-base="70">Bike</button>
           <button data-base="55">Turbo</button>
         </div>
       </div>
@@ -68,6 +63,11 @@
       </button>
       <button id="ignition" class="pill">Start engine</button>
     </section>
+    </div>
+
+    <nav id="tabs" class="tabs" role="tablist"></nav>
+
+    <section id="grid" class="grid" aria-live="polite"></section>
 
   </main>
 
