@@ -1,21 +1,8 @@
-import { SOUNDS, CATEGORIES, buildEngine } from './sounds.js';
+import { SOUNDS, buildEngine } from './sounds.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  horn: '<path d="M3 10v4h4l8 5V5L7 10z"/><path d="M18 8a5 5 0 010 8"/>',
-  flag: '<path d="M5 21V4h12l-2 4 2 4H5"/>',
-  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
-  bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>',
-  coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 010 3h-3a1.5 1.5 0 000 3h4"/>',
-  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-  rocket: '<path d="M12 2c3 3 4 7 3 12H9C8 9 9 5 12 2z"/><path d="M9 14l-3 4h4M15 14l3 4h-4M11 20h2"/>',
-  wind: '<path d="M3 8h11a3 3 0 10-3-3M3 12h16a3 3 0 11-3 3M3 16h8"/>',
-  cloud: '<path d="M7 18h10a4 4 0 000-8 6 6 0 00-11.5 1.5A3.3 3.3 0 007 18z"/>',
-  drum: '<ellipse cx="12" cy="9" rx="8" ry="3"/><path d="M4 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3V9M5 3l6 5M19 3l-6 5"/>',
-  hands: '<path d="M8 13V6a1.5 1.5 0 013 0v5M11 11V4.5a1.5 1.5 0 013 0V11M14 11V6a1.5 1.5 0 013 0v7a7 7 0 01-7 7 6 6 0 01-5-3l-2.5-4a1.5 1.5 0 012.5-1.6L8 13"/>',
-  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
-  heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z"/>',
 };
 const svg = (paths) => `<svg viewBox="0 0 24 24">${paths}</svg>`;
 const DL_ICON = '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>';
@@ -76,39 +63,22 @@ document.getElementById('stop').addEventListener('click', () => {
 
 // ---------- grid ----------
 const grid = document.getElementById('grid');
-const tabs = document.getElementById('tabs');
-let favs = new Set(JSON.parse(localStorage.getItem('vroom:favs') || '[]'));
-let cat = localStorage.getItem('vroom:cat') || 'all';
-
-function renderTabs() {
-  tabs.innerHTML = '';
-  CATEGORIES.forEach((c) => {
-    const b = document.createElement('button');
-    b.textContent = c.name;
-    b.className = c.id === cat ? 'on' : '';
-    b.onclick = () => { cat = c.id; localStorage.setItem('vroom:cat', cat); renderTabs(); renderGrid(); };
-    tabs.appendChild(b);
-  });
-}
 function renderGrid() {
-  const list = SOUNDS.filter((s) => cat === 'all' || (cat === 'fav' ? favs.has(s.id) : s.cat === cat));
-  grid.innerHTML = list.length ? '' : '<div class="empty">Tap ☆ on any sound to add it here.</div>';
-  list.forEach((s) => {
+  grid.innerHTML = '';
+  SOUNDS.forEach((s) => {
     const el = document.createElement('div');
     el.className = 'tile' + (voices.has(s.id) ? ' playing' : '');
     el.dataset.id = s.id;
     el.style.setProperty('--dur', s.dur + 's');
     el.setAttribute('role', 'button');
     el.innerHTML = `
-      <div class="ico">${svg(ICONS[s.icon] || ICONS.star)}</div>
+      <div class="ico">${svg(s.id === 'hyper' ? ICONS.bolt : ICONS.engine)}</div>
       <div><div class="name">${s.name}</div><div class="meta">${s.dur.toFixed(1)} s</div></div>
       <div class="acts">
-        <button class="fav ${favs.has(s.id) ? 'on' : ''}" aria-label="Favorite">${favs.has(s.id) ? '★' : '☆'}</button>
         <button class="dl" aria-label="Download">${svg(DL_ICON)}</button>
       </div>
       <div class="prog"></div>`;
     el.addEventListener('click', (e) => {
-      if (e.target.closest('.fav')) return toggleFav(s.id);
       if (e.target.closest('.dl')) return openDownload(s);
       play(s);
     });
@@ -120,11 +90,6 @@ function setPlaying(id, on, restart) {
   if (!el) return;
   el.classList.remove('playing');
   if (on) { if (restart) void el.offsetWidth; el.classList.add('playing'); }
-}
-function toggleFav(id) {
-  favs.has(id) ? favs.delete(id) : favs.add(id);
-  localStorage.setItem('vroom:favs', JSON.stringify([...favs]));
-  renderGrid();
 }
 
 // ---------- WAV export ----------
@@ -357,5 +322,4 @@ function tick() {
   $('dVol').style.width = Math.round((vol / 0.85) * 100) + '%';
 }
 
-renderTabs();
 renderGrid();

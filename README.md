@@ -1,11 +1,11 @@
-# Vroom: in-car soundboard
+# Vroom: engine sounds for your car's browser
 
-A touch-friendly soundboard built for a car's touchscreen browser. Tap a tile and the sound plays through the car speakers while the car is in Park.
+A touch-friendly engine-sound site for a car's touchscreen browser.
 
-- **24 sounds** (engines, horns, lock chimes, sci-fi, fun). They are all generated live with the Web Audio API, so there are no audio files to host or license.
-- **Rev Pad**: hold the dial to rev a V8, bike or turbo engine.
+- **9 engine sounds**: V8, V8 cold start, V12, turbo, rally, sport bike, diesel, idle and electric. They are all generated live with the Web Audio API, so there are no audio files to host or license.
+- **Rev Pad**: hold the dial to rev a V8 or turbo engine.
 - **Drive Sync**: the engine sound follows the car's real speed from the browser's GPS. It gets louder and revs higher as you accelerate, shifts through 6 fake gears, and quiets down when you coast or brake. **Test mode** has a speed slider so you can try it while parked.
-- **Loop**, **volume** and **Stop all** controls, plus **Favorites** (saved in the browser).
+- **Loop**, **volume** and **Stop all** controls.
 - **WAV downloads** for the USB drive: a custom lock sound (`LockChime.wav` at the top level of the drive) and Boombox sounds (in a `Boombox/` folder).
 
 It is a static site with no build step and no dependencies. Everything is in `public/`.
@@ -35,6 +35,6 @@ Open the car's web browser, go to your Vercel URL and bookmark it. For Drive Syn
 Add an entry to `SOUNDS` in `public/sounds.js`:
 
 ```js
-{ id: 'mine', name: 'My Sound', cat: 'fun', icon: 'star', dur: 1,
+{ id: 'mine', name: 'My Engine', dur: 1,
   play(c, o, t) { /* schedule Web Audio nodes on context c, into node o, starting at time t */ } }
 ```

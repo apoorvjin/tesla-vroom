@@ -91,3 +91,4 @@ dialog h3 { margin: 0; }
 .sim input { width: 26px; height: 26px; accent-color: var(--accent); }
 #simSpeed { width: 320px; }
 @media (max-width: 800px) { .dash { grid-template-columns: 1fr 1fr; } }
+.sect { margin: 28px 0 14px; }
