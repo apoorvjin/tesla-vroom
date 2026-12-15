@@ -60,10 +60,6 @@ main { padding: 16px 24px; max-width: 1600px; margin: 0 auto; }
 .revbtn .revlabel { position: absolute; inset: auto 0 34px; font-weight: 800; letter-spacing: 3px; color: var(--muted); }
 .needle { position: absolute; left: 50%; top: 50%; width: 4px; height: 70px; margin-left: -2px; background: var(--accent); border-radius: 2px; transform-origin: 50% 0; transform: rotate(140deg); transition: transform .25s ease-out; }
 
-.howto { margin-top: 28px; padding: 24px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
-.howto h2 { margin-top: 0; }
-.howto .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
-.howto li { margin: 6px 0; }
 code { background: var(--panel2); padding: 2px 8px; border-radius: 6px; }
 .muted { color: var(--muted); }
 .small { font-size: 15px; }
