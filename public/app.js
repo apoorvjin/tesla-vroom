@@ -1,4 +1,4 @@
-import { SOUNDS, buildEngine, loadEngines, enginesReady, CREDITS } from './sounds.js';
+import { SOUNDS, buildEngine, loadEngines, enginesReady } from './sounds.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
@@ -15,9 +15,7 @@ function audio() {
     master = ctx.createGain();
     master.gain.value = Number(volume.value);
     master.connect(comp).connect(ctx.destination);
-    // Fetch the recordings in the background as soon as audio is allowed.
-    loadEngines(ctx).catch(() => {});
-    SOUNDS.forEach((snd) => snd.load(ctx).catch(() => {}));
+    loadEngines(ctx);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -46,8 +44,7 @@ function stopVoice(id) {
 async function play(sound) {
   const c = audio();
   if (voices.has(sound.id)) return stopVoice(sound.id); // tap again to stop
-  setPlaying(sound.id, true, false);
-  try { await sound.load(c); } catch { setPlaying(sound.id, false); return; }
+  await enginesReady(c);
   if (voices.has(sound.id)) return;
   const g = c.createGain();
   g.connect(master);
@@ -77,7 +74,7 @@ function renderGrid() {
     el.style.setProperty('--dur', s.dur + 's');
     el.setAttribute('role', 'button');
     el.innerHTML = `
-      <div class="ico">${svg(ICONS.engine)}</div>
+      <div class="ico">${svg(s.id === 'hyper' ? ICONS.bolt : ICONS.engine)}</div>
       <div><div class="name">${s.name}</div><div class="meta">${s.dur.toFixed(1)} s</div></div>
       <div class="prog"></div>`;
     el.addEventListener('click', (e) => {
@@ -296,10 +293,3 @@ function tick() {
 }
 
 renderGrid();
-
-const credits = document.getElementById('credits');
-credits.innerHTML = 'Engine recordings: public-domain (CC0) sounds from Freesound.org by ' +
-  [...new Set(CREDITS.map((c) => c.user))].map((u) => {
-    const c = CREDITS.find((x) => x.user === u);
-    return `<a href="${c.url}" target="_blank" rel="noopener">${u}</a>`;
-  }).join(', ') + '. Thank you!';

@@ -2,8 +2,8 @@
 
 A touch-friendly engine-sound site for a car's touchscreen browser.
 
-- **12 real engine recordings**: V8 revs, a V8 cold start, open-header V8s, V8 idle, supercar revs, start-up and launch, turbo boxer revs, a turbo dyno pull, motorcycle revs, and diesel truck start and rev. They are public-domain (CC0) recordings from Freesound.org, trimmed and loudness-matched (`public/sounds/`).
-- **Rev Pad**: hold the dial to rev a V8 or turbo engine. It blends a recorded idle loop and a recorded held-rev loop, pitch-shifting both as the revs change, the way racing games do.
+- **9 engine sounds**: V8, V8 cold start, V12, turbo, rally, sport bike, diesel, idle and electric. They are generated live by an engine model (`public/engine-worklet.js`): each cylinder fires into a resonating exhaust pipe in a real firing order, with per-combustion variation, intake roar, turbo spool and blow-off, diesel knock and overrun crackle. There are no audio files to host or license.
+- **Rev Pad**: hold the dial to rev a V8 or turbo engine.
 - **Drive Sync**: the engine sound follows the car's real speed from the browser's GPS. It gets louder and revs higher as you accelerate, shifts through 6 fake gears, and quiets down when you coast or brake. **Test mode** has a speed slider so you can try it while parked.
 - **Loop**, **volume** and **Stop all** controls.
 
@@ -31,10 +31,9 @@ Open the car's web browser, go to your Vercel URL and bookmark it. For Drive Syn
 
 ## Add your own sound
 
-Put an audio file in `public/sounds/` and add a line to `TILES` in `public/sounds.js`:
+Add an entry to `SOUNDS` in `public/sounds.js`:
 
 ```js
-{ id: 'mine', name: 'My Engine', file: '/sounds/mine.mp3', dur: 5 },
+{ id: 'mine', name: 'My Engine', dur: 1,
+  play(c, o, t) { /* schedule Web Audio nodes on context c, into node o, starting at time t */ } }
 ```
-
-Use only recordings you have the rights to (your own, or CC0/public-domain).
