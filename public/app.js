@@ -1,4 +1,4 @@
-import { SOUNDS, buildEngine } from './sounds.js';
+import { SOUNDS, buildEngine, loadEngines, enginesReady } from './sounds.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
@@ -15,6 +15,7 @@ function audio() {
     master = ctx.createGain();
     master.gain.value = Number(volume.value);
     master.connect(comp).connect(ctx.destination);
+    loadEngines(ctx);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -40,9 +41,11 @@ function stopVoice(id) {
   voices.delete(id);
   setPlaying(id, false);
 }
-function play(sound) {
+async function play(sound) {
   const c = audio();
   if (voices.has(sound.id)) return stopVoice(sound.id); // tap again to stop
+  await enginesReady(c);
+  if (voices.has(sound.id)) return;
   const g = c.createGain();
   g.connect(master);
   const run = () => {
@@ -89,17 +92,17 @@ function setPlaying(id, on, restart) {
 
 // ---------- Rev pad ----------
 let engine = null;
-let base = 42;
+let engineType = 'v8';
 const revBtn = document.getElementById('rev');
 const needle = document.getElementById('needle');
 const ign = document.getElementById('ignition');
 document.querySelectorAll('#revType button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('#revType button').forEach((x) => x.classList.toggle('on', x === b));
-  base = Number(b.dataset.base);
+  engineType = b.dataset.engine;
   if (engine) { toggleEngine(); toggleEngine(); }
   if (drive) { stopDrive(); startDrive(); }
 }));
-function toggleEngine() {
+async function toggleEngine() {
   const c = audio();
   if (!engine && drive) stopDrive();
   if (engine) {
@@ -112,22 +115,29 @@ function toggleEngine() {
     needle.style.transform = 'rotate(140deg)';
     return;
   }
-  engine = buildEngine(c, master, base);
+  await enginesReady(c);
+  if (engine) return;
+  engine = buildEngine(c, master, engineType);
   const t = c.currentTime;
   engine.set(2.2, t);
   engine.ramp(1, t + 0.8);
   engine.master.gain.setValueAtTime(0.0001, t);
-  engine.master.gain.linearRampToValueAtTime(0.5, t + 0.15);
+  engine.master.gain.linearRampToValueAtTime(0.8, t + 0.15);
+  engine.throttleAt(0.6, t, 0.02);
+  engine.throttleAt(0.05, t + 0.35, 0.1);
   engine.start(t);
   ign.textContent = 'Stop engine';
   revBtn.classList.add('on');
   needle.style.transform = 'rotate(160deg)';
 }
 ign.addEventListener('click', toggleEngine);
-function rev(on) {
-  if (!engine) { if (!on) return; toggleEngine(); }
+async function rev(on) {
+  if (!engine) { if (!on) return; await toggleEngine(); }
+  if (!engine) return;
   const c = audio();
   engine.glide(on ? 4.2 : 1, c.currentTime, on ? 0.45 : 0.3);
+  engine.throttle(on ? 1 : 0, c.currentTime, on ? 0.03 : 0.02);
+  if (!on) engine.throttleAt(0.05, c.currentTime + 1.2, 0.2);
   needle.style.transition = on ? 'transform 1.2s ease-out' : 'transform .6s ease-in';
   needle.style.transform = on ? 'rotate(330deg)' : 'rotate(160deg)';
 }
@@ -168,13 +178,16 @@ function distM(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function startDrive() {
+async function startDrive() {
   if (engine) toggleEngine();
   const c = audio();
-  const eng = buildEngine(c, master, base);
+  await enginesReady(c);
+  if (drive) return;
+  const eng = buildEngine(c, master, engineType);
   eng.set(1, c.currentTime);
   eng.master.gain.setValueAtTime(0.0001, c.currentTime);
   eng.master.gain.linearRampToValueAtTime(0.2, c.currentTime + 0.4);
+  eng.throttle(0.05, c.currentTime);
   eng.start(c.currentTime);
   drive = { eng, fix: null, fixAcc: 0, speed: 0, acc: 0, watch: null, timer: null, lock: null };
 
@@ -252,12 +265,14 @@ function tick() {
   d.acc = d.acc * 0.8 + a * 0.2;
 
   // 3. Gear and rpm (1 = idle, about 4.4 = redline).
-  let g = 0;
-  while (d.speed >= GEARS[g + 1]) g++;
-  const lo = GEARS[g], hi = Math.min(GEARS[g + 1], 200);
-  const f = Math.min(1, (d.speed - lo) / (hi - lo));
   const throttle = Math.max(0, Math.min(1, d.acc / 8));
   const lift = Math.max(0, Math.min(1, -d.acc / 8));
+  // Shift points: upshift at the normal speeds, but hold gears longer while slowing down.
+  const k = lift > 0.1 ? 0.7 : 1;
+  let g = 0;
+  while (d.speed >= GEARS[g + 1] * k) g++;
+  const lo = GEARS[g] * k, hi = Math.min(GEARS[g + 1] * k, 200);
+  const f = Math.min(1, (d.speed - lo) / (hi - lo));
   let rpm = d.speed === 0 ? 1 : (g === 0 ? 1 + 3 * f : 1.8 + 2.3 * f);
   rpm += throttle * 0.5 - lift * 0.15;
 
@@ -266,12 +281,14 @@ function tick() {
 
   const t = c.currentTime;
   d.eng.glide(rpm, t, 0.12);
+  // Throttle drives the engine's character: harder and rougher when accelerating, pops on lift-off.
+  d.eng.throttle(lift > 0.15 ? 0 : d.speed === 0 ? 0.05 : 0.15 + 0.85 * throttle, t, 0.08);
   d.eng.master.gain.cancelScheduledValues(t);
   d.eng.master.gain.setTargetAtTime(vol, t, 0.12);
 
   $('dSpeed').textContent = Math.round(units === 'mph' ? d.speed / 1.609 : d.speed);
   $('dGear').textContent = d.speed === 0 ? 'N' : String(g + 1);
-  $('dRpm').textContent = Math.round(rpm * 800 / 100) * 100;
+  $('dRpm').textContent = Math.round(d.eng.toRpm(rpm) / 100) * 100;
   $('dVol').style.width = Math.round((vol / 0.85) * 100) + '%';
 }
 

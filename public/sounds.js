@@ -1,6 +1,54 @@
-// All sounds are synthesized live with the Web Audio API: no audio files to host or license.
-// Each sound: play(ctx, out, t) schedules nodes on any BaseAudioContext (live or offline).
+// Engine sounds. Combustion engines run on a physically inspired model in engine-worklet.js;
+// this file defines the engine types, the controller the page uses, and the scripted clips.
 
+// ---------- engine types ----------
+// cyl: cylinders · banks: exhaust bank per cylinder, in firing order · pipes: exhaust length (m)
+// headers: extra header delay per cylinder (s) · pulseDeg: exhaust blow-down width in crank degrees
+// jitter: combustion-to-combustion variation · lope: idle speed wobble · crackle: overrun pops
+export const ENGINES = {
+  v8: { // cross-plane V8: the uneven left/right bank pattern makes the burble
+    cyl: 8, banks: [0, 1, 1, 0, 1, 0, 0, 1], pipes: [1.85, 2.2],
+    headers: [0, 0.0004, 0.0001, 0.0005, 0.0002, 0.0006, 0, 0.0003],
+    bankDelay: [0, 0.0032], bankGain: [1, 0.62], cylVar: 0.18,
+    idle: 720, redline: 6600, pulseDeg: 62, jitter: 0.3, lope: 0.05, crackle: 0.7,
+    intake: 0.18, intakeHz: 450, mech: 0.04, bright: 2400, gain: 1.6,
+    eq: [[70, 5, 0.9], [160, 3, 1.2], [3200, -5, 0.8]],
+  },
+  v12: { // even-firing V12, flat and smooth, screams at the top
+    cyl: 12, banks: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], pipes: [1.4, 1.45],
+    headers: [0, 0.0001, 0.0002, 0.0001, 0, 0.0002, 0.0001, 0, 0.0002, 0.0001, 0, 0.0001],
+    bankDelay: [0, 0.0004], bankGain: [1, 0.96], cylVar: 0.05,
+    idle: 950, redline: 8800, pulseDeg: 48, jitter: 0.12, lope: 0.01, crackle: 0.5,
+    intake: 0.3, intakeHz: 700, mech: 0.05, bright: 5200, gain: 1.5,
+    eq: [[120, 3, 1], [900, 3, 1.4], [2600, 2, 1.2]],
+  },
+  turbo: { // turbo inline-4
+    cyl: 4, banks: [0, 0, 0, 0], pipes: [2.5], headers: [0, 0.0002, 0.0001, 0.0003],
+    cylVar: 0.08, idle: 850, redline: 7000, pulseDeg: 70, jitter: 0.12, lope: 0.015, crackle: 0.35,
+    intake: 0.22, intakeHz: 600, mech: 0.06, bright: 2000, gain: 1.9,
+    turbo: 1, bov: 0.5, eq: [[110, 4, 1], [400, 2, 1.4], [3000, -4, 1]],
+  },
+  boxer: { // turbo flat-4 with unequal-length headers: the off-beat rally rumble
+    cyl: 4, banks: [0, 0, 0, 0], pipes: [2.1], headers: [0, 0.0019, 0.0004, 0.0024],
+    cylVar: 0.12, idle: 850, redline: 7600, pulseDeg: 64, jitter: 0.22, lope: 0.03, crackle: 1,
+    intake: 0.2, intakeHz: 550, mech: 0.05, bright: 2600, gain: 1.8,
+    turbo: 0.8, bov: 0.45, eq: [[95, 5, 1], [300, 2, 1.3], [3500, -3, 1]],
+  },
+  bike: { // high-revving inline-4 motorcycle
+    cyl: 4, banks: [0, 0, 0, 0], pipes: [0.95], headers: [0, 0.0001, 0.0001, 0.0002],
+    cylVar: 0.06, idle: 1250, redline: 13500, pulseDeg: 44, jitter: 0.15, lope: 0.02, crackle: 0.6,
+    intake: 0.45, intakeHz: 900, mech: 0.07, bright: 5500, gain: 1.7,
+    eq: [[200, 3, 1], [1200, 3, 1.3], [4000, 1, 1]],
+  },
+  diesel: { // turbo-diesel inline-6
+    cyl: 6, banks: [0, 0, 0, 0, 0, 0], pipes: [3.4], headers: [0, 0.0002, 0.0001, 0.0003, 0.0001, 0.0002],
+    cylVar: 0.08, idle: 620, redline: 2700, pulseDeg: 80, jitter: 0.1, lope: 0.02, crackle: 0,
+    intake: 0.15, intakeHz: 350, mech: 0.1, knock: 0.22, bright: 1700, gain: 1.9,
+    turbo: 0.7, bov: 0.15, eq: [[60, 5, 1], [140, 3, 1.2], [3800, 3, 1.5]],
+  },
+};
+
+// ---------- small Web Audio helpers ----------
 const NOISE = new WeakMap();
 function noiseBuffer(ctx) {
   let b = NOISE.get(ctx);
@@ -13,10 +61,10 @@ function noiseBuffer(ctx) {
   }
   return b;
 }
-function noise(ctx, loop = true) {
+function noise(ctx) {
   const s = ctx.createBufferSource();
   s.buffer = noiseBuffer(ctx);
-  s.loop = loop;
+  s.loop = true;
   return s;
 }
 function osc(ctx, type, freq) {
@@ -30,28 +78,18 @@ function gain(ctx, v = 0) {
   g.gain.value = v;
   return g;
 }
-function filt(ctx, type, freq, Q = 1) {
+function filt(ctx, type, freq, Q = 1, g = 0) {
   const f = ctx.createBiquadFilter();
   f.type = type;
   f.frequency.value = freq;
   f.Q.value = Q;
+  f.gain.value = g;
   return f;
-}
-function shaper(ctx, amount) {
-  const ws = ctx.createWaveShaper();
-  const c = new Float32Array(1024);
-  for (let i = 0; i < 1024; i++) {
-    const x = (i * 2) / 1024 - 1;
-    c[i] = ((1 + amount) * x) / (1 + amount * Math.abs(x));
-  }
-  ws.curve = c;
-  return ws;
 }
 function chain(...nodes) {
   for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]);
   return nodes[nodes.length - 1];
 }
-// Attack / hold / release envelope on a gain param.
 function env(param, t, a, peak, hold, rel) {
   param.setValueAtTime(0.0001, t);
   param.linearRampToValueAtTime(peak, t + a);
@@ -68,104 +106,164 @@ function tone(ctx, out, t, { type = 'sine', freq, freqEnd, dur, vol = 0.3, a = 0
   o.stop(t + dur + 0.05);
 }
 
-// Combustion-engine voice; pitch follows an "rpm" multiplier.
-export function buildEngine(ctx, out, base, { grit = 4, bright = 8 } = {}) {
-  const o1 = osc(ctx, 'sawtooth', base);
-  const o2 = osc(ctx, 'square', base / 2);
-  const o3 = osc(ctx, 'sawtooth', base * 1.012);
-  const lfo = osc(ctx, 'square', base / 2);
-  const mix = gain(ctx, 0.3);
-  const amp = gain(ctx, 0.65);
-  const lfoG = gain(ctx, 0.35);
-  const lp = filt(ctx, 'lowpass', base * bright, 2);
+// A short stereo "street" reverb so the engine sits in a space instead of inside your head.
+const IR = new WeakMap();
+function impulse(ctx) {
+  let b = IR.get(ctx);
+  if (!b) {
+    const len = Math.round(ctx.sampleRate * 0.9);
+    b = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5);
+      [0.011, 0.019, 0.027, 0.041].forEach((s, k) => { d[Math.round(s * ctx.sampleRate) + ch * 37] += 0.6 / (k + 1); });
+    }
+    IR.set(ctx, b);
+  }
+  return b;
+}
+
+// ---------- loading the engine model ----------
+const READY = new WeakMap();
+export function loadEngines(ctx) {
+  if (!ctx.audioWorklet) return Promise.resolve(false);
+  let p = READY.get(ctx);
+  if (!p) {
+    p = ctx.audioWorklet.addModule('/engine-worklet.js').then(() => true, () => false);
+    READY.set(ctx, p);
+  }
+  return p;
+}
+let modelOk = new WeakMap();
+export async function enginesReady(ctx) {
+  const ok = await loadEngines(ctx);
+  modelOk.set(ctx, ok);
+  return ok;
+}
+
+// ---------- engine controller ----------
+// "mult" is a simple rev scale the page uses: 1 = idle, about 4.4 = near the redline.
+export function buildEngine(ctx, out, type = 'v8') {
+  const cfg = ENGINES[type] || ENGINES.v8;
+  const toRpm = (m) => (m < 1 ? cfg.idle * Math.max(0, m) : Math.min(cfg.redline, cfg.idle + ((m - 1) / 3.4) * (cfg.redline * 0.92 - cfg.idle)));
   const master = gain(ctx, 0);
-  [o1, o2, o3].forEach((o) => o.connect(mix));
-  chain(mix, amp, shaper(ctx, grit), lp, master, out);
-  chain(lfo, lfoG, amp.gain);
-  const params = [[o1.frequency, 1], [o2.frequency, 0.5], [o3.frequency, 1.012], [lfo.frequency, 0.5], [lp.frequency, bright]];
-  const osci = [o1, o2, o3, lfo];
+
+  if (!modelOk.get(ctx)) return fallbackEngine(ctx, out, master, toRpm);
+
+  const node = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: cfg });
+  const rpm = node.parameters.get('rpm');
+  const thr = node.parameters.get('throttle');
+  const ign = node.parameters.get('ignition');
+  rpm.value = cfg.idle;
+  thr.value = 0;
+
+  let last = node;
+  cfg.eq.forEach(([f, g, q]) => { const e = filt(ctx, 'peaking', f, q, g); last.connect(e); last = e; });
+  last.connect(master);
+  const rev = ctx.createConvolver();
+  rev.buffer = impulse(ctx);
+  const wet = gain(ctx, 0.14);
+  master.connect(out);
+  chain(master, rev, wet, out);
+
   return {
-    master,
-    start(t) { osci.forEach((o) => o.start(t)); },
-    stop(t) { osci.forEach((o) => o.stop(t)); },
-    ramp(mult, t) { params.forEach(([p, f]) => p.linearRampToValueAtTime(Math.min(base * mult * f, 18000), t)); },
-    set(mult, t) { params.forEach(([p, f]) => p.setValueAtTime(Math.min(base * mult * f, 18000), t)); },
-    // Live control: glide toward an rpm from wherever it is now.
-    glide(mult, t, tc) {
-      params.forEach(([p, f]) => {
-        p.cancelScheduledValues(t);
-        p.setValueAtTime(p.value, t);
-        p.setTargetAtTime(Math.min(base * mult * f, 18000), t, tc);
-      });
+    cfg, master,
+    start() {},
+    stop(t) {
+      const ms = Math.max(0, (t - ctx.currentTime) * 1000) + 200;
+      setTimeout(() => { node.port.postMessage('stop'); node.disconnect(); master.disconnect(); wet.disconnect(); }, ms);
     },
+    set(m, t) { rpm.setValueAtTime(toRpm(m), t); },
+    ramp(m, t) { rpm.linearRampToValueAtTime(toRpm(m), t); },
+    glide(m, t, tc) {
+      rpm.cancelScheduledValues(t);
+      rpm.setValueAtTime(rpm.value, t);
+      rpm.setTargetAtTime(toRpm(m), t, tc);
+    },
+    throttle(v, t, tc = 0.03) {
+      thr.cancelScheduledValues(t);
+      thr.setTargetAtTime(Math.max(0, Math.min(1, v)), t, tc);
+    },
+    throttleAt(v, t, tc = 0.03) { thr.setTargetAtTime(v, t, tc); },
+    rpmAt(r, t) { rpm.setValueAtTime(r, t); },
+    rpmRamp(r, t) { rpm.linearRampToValueAtTime(r, t); },
+    ignition(on, t) { ign.setValueAtTime(on ? 1 : 0, t); },
+    toRpm,
   };
 }
-function scriptedEngine(ctx, out, t, base, curve, vol = 0.5, opts) {
-  const e = buildEngine(ctx, out, base, opts);
+
+// Simple oscillator engine for browsers without AudioWorklet.
+function fallbackEngine(ctx, out, master, toRpm) {
+  const o1 = osc(ctx, 'sawtooth', 40), o2 = osc(ctx, 'square', 20);
+  const lp = filt(ctx, 'lowpass', 400, 2);
+  o1.connect(lp); o2.connect(lp);
+  chain(lp, master, out);
+  const f = (m) => toRpm(m) / 60 * 2;
+  const params = [[o1.frequency, 1], [o2.frequency, 0.5], [lp.frequency, 8]];
+  const noop = () => {};
+  return {
+    master, cfg: {},
+    start(t) { o1.start(t); o2.start(t); },
+    stop(t) { o1.stop(t); o2.stop(t); },
+    set(m, t) { params.forEach(([p, k]) => p.setValueAtTime(f(m) * k, t)); },
+    ramp(m, t) { params.forEach(([p, k]) => p.linearRampToValueAtTime(f(m) * k, t)); },
+    glide(m, t, tc) { params.forEach(([p, k]) => { p.cancelScheduledValues(t); p.setTargetAtTime(f(m) * k, t, tc); }); },
+    throttle: noop, throttleAt: noop, rpmAt: noop, rpmRamp: noop, ignition: noop, toRpm,
+  };
+}
+
+// Play a scripted clip: curve is [[time, revs]...]. Throttle follows the curve:
+// open while revs climb, shut while they fall (which brings the pops and blow-off), light when steady.
+function clip(ctx, out, t, type, curve, vol = 0.8, { ignitionAt = 0 } = {}) {
+  const e = buildEngine(ctx, out, type);
   const end = curve[curve.length - 1][0];
   e.set(curve[0][1], t);
   curve.slice(1).forEach(([time, m]) => e.ramp(m, t + time));
-  env(e.master.gain, t, 0.15, vol, end - 0.6, 0.45);
+  for (let i = 0; i < curve.length - 1; i++) {
+    const d = curve[i + 1][1] - curve[i][1];
+    e.throttleAt(d > 0.05 ? 1 : d < -0.05 ? 0 : 0.12, t + curve[i][0], 0.02);
+  }
+  e.throttleAt(0, t + end - 0.1, 0.05);
+  if (ignitionAt) { e.ignition(false, t); e.ignition(true, t + ignitionAt); }
+  env(e.master.gain, t, 0.05, vol, end - 0.45, 0.4);
   e.start(t);
   e.stop(t + end + 0.1);
   return e;
 }
 
+// ---------- clips shown on the page ----------
 export const SOUNDS = [
   {
-    id: 'v8', name: 'V8 Muscle Rev', dur: 4,
-    play: (c, o, t) => scriptedEngine(c, o, t, 42, [[0, 1], [0.6, 1], [1.1, 3.2], [1.5, 1.4], [2.1, 3.6], [2.6, 3.4], [4, 1]], 0.55),
+    id: 'v8', name: 'V8 Muscle Rev', engine: 'v8', dur: 4.5,
+    play: (c, o, t) => clip(c, o, t, 'v8', [[0, 1], [0.8, 1], [1.25, 3.4], [1.7, 1.3], [2.2, 3.9], [2.55, 3.8], [3.2, 1.2], [4.5, 1]]),
   },
   {
-    id: 'coldstart', name: 'V8 Cold Start', dur: 4.6,
-    play(c, o, t) {
-      // starter motor whirring, then the engine catches and flares
-      const n = noise(c);
-      const f = filt(c, 'bandpass', 500, 2);
-      const g = gain(c, 0);
-      const am = osc(c, 'square', 9);
-      const amg = gain(c, 0.25);
-      chain(am, amg, g.gain);
-      env(g.gain, t, 0.05, 0.25, 0.8, 0.1);
-      chain(n, f, g, o);
-      [n, am].forEach((x) => { x.start(t); x.stop(t + 1.1); });
-      scriptedEngine(c, o, t + 0.9, 42, [[0, 0.8], [0.25, 2.8], [0.9, 1.6], [2, 1.15], [3.7, 1]], 0.55);
-    },
+    id: 'coldstart', name: 'V8 Cold Start', engine: 'v8', dur: 5,
+    play: (c, o, t) => clip(c, o, t, 'v8', [[0, 0.25], [0.9, 0.25], [1.15, 2.6], [1.8, 1.7], [3, 1.25], [5, 1.15]], 0.8, { ignitionAt: 0.95 }),
   },
   {
-    id: 'v12', name: 'V12 Supercar', dur: 4,
-    play: (c, o, t) => scriptedEngine(c, o, t, 62, [[0, 1], [0.4, 1], [1.2, 4.6], [1.35, 3.2], [2.2, 5], [2.35, 3.6], [3, 5.2], [4, 1.2]], 0.45, { grit: 3, bright: 12 }),
+    id: 'v12', name: 'V12 Supercar', engine: 'v12', dur: 4.5,
+    play: (c, o, t) => clip(c, o, t, 'v12', [[0, 1], [0.5, 1], [1.3, 4.3], [1.42, 3.1], [2.2, 4.4], [2.32, 3.3], [3.1, 4.4], [3.6, 1.6], [4.5, 1]]),
   },
   {
-    id: 'turbo', name: 'Turbo Blow-Off', dur: 3.4,
-    play(c, o, t) {
-      scriptedEngine(c, o, t, 55, [[0, 1], [0.3, 1], [1.6, 4], [1.7, 1.6], [3.4, 1]], 0.45);
-      tone(c, o, t + 0.3, { type: 'sine', freq: 1800, freqEnd: 7000, dur: 1.35, vol: 0.05, a: 0.4 });
-      const n = noise(c);
-      const f = filt(c, 'bandpass', 3500, 0.8);
-      f.frequency.exponentialRampToValueAtTime(900, t + 2.3);
-      const g = gain(c);
-      env(g.gain, t + 1.62, 0.02, 0.45, 0.05, 0.55);
-      chain(n, f, g, o);
-      n.start(t + 1.6);
-      n.stop(t + 2.5);
-    },
+    id: 'turbo', name: 'Turbo Blow-Off', engine: 'turbo', dur: 4,
+    play: (c, o, t) => clip(c, o, t, 'turbo', [[0, 1], [0.4, 1], [1.9, 4.2], [2.05, 2], [2.9, 1.2], [4, 1]]),
   },
   {
-    id: 'rally', name: 'Rally Throttle Blips', dur: 3.4,
-    play: (c, o, t) => scriptedEngine(c, o, t, 50, [[0, 1], [0.3, 1], [0.45, 3.4], [0.75, 1.2], [1.1, 1.2], [1.25, 3.8], [1.55, 1.2], [1.9, 1.2], [2.05, 4.2], [2.45, 1.1], [3.4, 1]], 0.5, { grit: 5, bright: 9 }),
+    id: 'rally', name: 'Rally Throttle Blips', engine: 'boxer', dur: 4,
+    play: (c, o, t) => clip(c, o, t, 'boxer', [[0, 1], [0.4, 1], [0.6, 3.3], [0.95, 1.3], [1.3, 1.3], [1.5, 3.8], [1.85, 1.3], [2.2, 1.3], [2.45, 4.2], [2.9, 1.2], [4, 1]]),
   },
   {
-    id: 'bike', name: 'Sport Bike', dur: 3.6,
-    play: (c, o, t) => scriptedEngine(c, o, t, 70, [[0, 1], [0.4, 1], [1.0, 4.5], [1.15, 3], [1.8, 5.2], [1.95, 3.6], [2.7, 5.6], [3.6, 1.2]], 0.45, { grit: 6, bright: 10 }),
+    id: 'bike', name: 'Sport Bike', engine: 'bike', dur: 4,
+    play: (c, o, t) => clip(c, o, t, 'bike', [[0, 1], [0.4, 1], [1.0, 4.2], [1.12, 2.9], [1.8, 4.3], [1.92, 3.2], [2.7, 4.4], [3.2, 1.4], [4, 1]]),
   },
   {
-    id: 'diesel', name: 'Diesel Truck', dur: 4,
-    play: (c, o, t) => scriptedEngine(c, o, t, 30, [[0, 1], [0.6, 1], [1.8, 2.4], [2.4, 2.2], [4, 1]], 0.6, { grit: 2, bright: 5 }),
+    id: 'diesel', name: 'Diesel Truck', engine: 'diesel', dur: 4.5,
+    play: (c, o, t) => clip(c, o, t, 'diesel', [[0, 1], [0.7, 1], [2.2, 3.6], [2.6, 3.4], [3.3, 1.3], [4.5, 1]]),
   },
   {
-    id: 'idle', name: 'Idle Rumble', dur: 4,
-    play: (c, o, t) => scriptedEngine(c, o, t, 38, [[0, 1], [2, 1.08], [4, 1]], 0.55),
+    id: 'idle', name: 'Idle Rumble', engine: 'v8', dur: 5,
+    play: (c, o, t) => clip(c, o, t, 'v8', [[0, 1], [5, 1]]),
   },
   {
     id: 'hyper', name: 'Electric Launch', dur: 3.5,
