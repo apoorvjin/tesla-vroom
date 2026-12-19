@@ -1,4 +1,5 @@
 import { SOUNDS, buildEngine, loadEngines, enginesReady } from './sounds.js';
+import { initRooms } from './rooms.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
@@ -22,7 +23,11 @@ function audio() {
 }
 
 const volume = document.getElementById('volume');
-volume.addEventListener('input', () => master && master.gain.setTargetAtTime(Number(volume.value), ctx.currentTime, 0.02));
+let ducked = false;
+const setVolume = () => master && master.gain.setTargetAtTime(Number(volume.value) * (ducked ? 0.2 : 1), ctx.currentTime, 0.05);
+volume.addEventListener('input', setVolume);
+// Rooms ask for the engine sounds to dip while someone is talking.
+window.addEventListener('vroom-duck', (e) => { ducked = !!e.detail; setVolume(); });
 
 let looping = false;
 const loopBtn = document.getElementById('loop');
@@ -330,6 +335,7 @@ function tick() {
   d.eng.master.gain.cancelScheduledValues(t);
   d.eng.master.gain.setTargetAtTime(vol, t, 0.12);
 
+  window.dispatchEvent(new CustomEvent('vroom-speed', { detail: d.speed }));
   $('dSpeed').textContent = Math.round(units === 'mph' ? d.speed / 1.609 : d.speed);
   $('dGear').textContent = d.speed === 0 ? 'N' : String(g + 1);
   $('dRpm').textContent = Math.round(d.eng.toRpm(rpm) / 100) * 100;
@@ -338,3 +344,4 @@ function tick() {
 
 renderGrid();
 showEngine();
+initRooms();

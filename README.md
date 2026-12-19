@@ -7,6 +7,8 @@ A touch-friendly engine-sound site for a car's touchscreen browser.
 - **Drive Sync**: the engine sound follows the car's real speed from the browser's GPS. It gets louder and revs higher as you accelerate, shifts through 6 fake gears, and quiets down when you coast or brake. **Test mode** has a speed slider so you can try it while parked.
 - **Loop**, **volume** and **Stop all** controls.
 
+- **Car-to-Car Rooms**: create a room with a 6-character code (or invite link), see who's in, tap quick bubbles, type messages when stopped, and hold to talk (short voice clips, walkie-talkie style). Incoming messages can be read aloud, and engine sounds dip while someone talks.
+
 It is a static site with no build step and no dependencies. Everything is in `public/`.
 
 ## Run locally
@@ -37,3 +39,15 @@ Add an entry to `SOUNDS` in `public/sounds.js`:
 { id: 'mine', name: 'My Engine', dur: 1,
   play(c, o, t) { /* schedule Web Audio nodes on context c, into node o, starting at time t */ } }
 ```
+
+## Set up Car-to-Car Rooms (one time)
+
+Rooms relay messages through [Supabase](https://supabase.com) Realtime (free plan). No database tables or server code are needed.
+
+1. Create a free Supabase account and a new project.
+2. In the project, open **Project Settings → API** (or **Data API**) and copy the **Project URL** and the **anon public** key.
+3. Put them in `public/config.js` and deploy. Both values are public by design.
+
+Nothing is stored: a room exists while cars are in it. Voice clips are capped at 15 seconds. To test rooms locally without Supabase, open two tabs with `?transport=local`.
+
+The realtime client in `public/vendor/realtime.js` is `@supabase/realtime-js` (MIT license), bundled with esbuild.

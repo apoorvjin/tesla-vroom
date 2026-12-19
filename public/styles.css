@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --bg: #0b0d10;
   --panel: #15191f;
@@ -87,3 +88,48 @@ code { background: var(--panel2); padding: 2px 8px; border-radius: 6px; }
 .tile.selected { border-color: var(--accent); }
 .tile.selected .badge { display: block; }
 .revfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(to top, rgba(226,59,59,.55), rgba(255,106,61,.25)); transition: height .05s linear; }
+
+/* ---------- car-to-car rooms ---------- */
+.rooms { margin-top: 16px; padding: 24px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
+.rooms h2 { margin: 0 0 4px; }
+.rooms p { margin: 0; }
+.roomshead { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+.roomshead > div { max-width: 760px; }
+.namebox { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.rooms input[type=text], .rooms input:not([type]) { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; min-height: 52px; }
+.namebox input { width: 220px; }
+.lobby { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 20px; }
+.lobby p { flex-basis: 100%; }
+.joinrow { display: flex; gap: 10px; }
+#joinCode { width: 190px; text-transform: uppercase; letter-spacing: 3px; font-weight: 700; }
+.roombar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
+.roombar .code { font-size: 22px; }
+.roombar .code b { letter-spacing: 3px; color: var(--accent2); }
+.roombar #leaveRoom { margin-left: auto; }
+.members { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.member { padding: 6px 14px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); border-left: 6px solid var(--c); font-size: 16px; }
+.roomgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+@media (max-width: 900px) { .roomgrid { grid-template-columns: 1fr; } }
+.feed { height: 320px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; user-select: text; }
+.feed .empty, .feed .sys { color: var(--muted); text-align: center; font-size: 15px; margin: 8px 0; }
+.msg { margin: 10px 0; max-width: 85%; }
+.msg.mine { margin-left: auto; text-align: right; }
+.msg .who { font-weight: 700; }
+.msg .t { color: var(--muted); font-size: 13px; margin-left: 6px; }
+.msg .txt { display: inline-block; margin-top: 4px; padding: 10px 16px; border-radius: 16px; background: var(--panel2); font-size: 20px; text-align: left; }
+.msg .txt.bubble { background: rgba(226,59,59,.18); border: 1px solid rgba(226,59,59,.45); font-weight: 700; }
+.msg.mine .txt { background: #23324a; }
+.msg.mine .txt.bubble { background: rgba(226,59,59,.3); }
+.playv { margin-top: 4px; padding: 12px 18px; border-radius: 16px; background: #1f3a2c; border: 1px solid #2f6b4a; font-weight: 700; min-height: 52px; }
+.talk { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.ptt { width: 100%; height: 170px; border-radius: 24px; background: radial-gradient(circle at 50% 35%, #2f3640, #15191f); border: 3px solid var(--line); font-size: 22px; font-weight: 800; touch-action: none; }
+.ptt.rec { border-color: var(--accent); background: radial-gradient(circle at 50% 35%, #5a1d1d, #2a1012); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(226,59,59,.18); } }
+.tog { display: flex; align-items: center; gap: 10px; color: var(--muted); align-self: flex-start; }
+.tog input { width: 24px; height: 24px; accent-color: var(--accent); }
+.bubbles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 16px; }
+.bubble { min-height: 64px; padding: 10px 14px; border-radius: 18px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; font-size: 18px; }
+.bubble:active { background: var(--accent); }
+.textrow { display: flex; gap: 10px; margin-top: 14px; }
+.textrow input { flex: 1; }
+.textrow input:disabled { opacity: .6; }

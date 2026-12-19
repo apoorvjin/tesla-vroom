@@ -64,6 +64,49 @@
     </section>
     </div>
 
+    <section class="rooms" id="rooms">
+      <div class="roomshead">
+        <div>
+          <h2>Car-to-Car Rooms</h2>
+          <p class="muted">Create a room, share its code, and talk with the other cars in your group: quick bubbles, messages and push-to-talk.</p>
+        </div>
+        <label class="namebox">Your car's name <input id="myName" maxlength="24" autocomplete="off" /></label>
+      </div>
+      <div id="lobby" class="lobby">
+        <button id="createRoom" class="pill big2">Create room</button>
+        <span class="muted">or</span>
+        <div class="joinrow">
+          <input id="joinCode" placeholder="Room code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button id="joinRoom" class="pill">Join</button>
+        </div>
+        <p id="roomStatus" class="muted small"></p>
+      </div>
+      <div id="inroom" class="inroom" hidden>
+        <div class="roombar">
+          <div class="code">Room <b id="roomCode"></b></div>
+          <button id="copyLink" class="pill">Copy invite link</button>
+          <span id="memberCount" class="muted"></span>
+          <button id="leaveRoom" class="pill stop">Leave</button>
+        </div>
+        <div id="members" class="members"></div>
+        <div class="roomgrid">
+          <div id="feed" class="feed" aria-live="polite"></div>
+          <div class="talk">
+            <button id="ptt" class="ptt" aria-label="Hold to talk"><span>Hold to talk</span></button>
+            <p id="pttNote" class="muted small"></p>
+            <button id="micTest" class="pill ghost">Test microphone</button>
+            <label class="tog"><input type="checkbox" id="readAloud" checked /> Read messages aloud</label>
+            <label class="tog"><input type="checkbox" id="autoPlay" checked /> Auto-play voice messages</label>
+          </div>
+        </div>
+        <div id="bubbles" class="bubbles"></div>
+        <form id="textForm" class="textrow">
+          <input id="textMsg" maxlength="200" placeholder="Type a message" autocomplete="off" />
+          <button id="textSend" class="pill">Send</button>
+        </form>
+      </div>
+    </section>
+
     <h2 class="sect">Engine Sounds</h2>
 
     <section id="grid" class="grid" aria-live="polite"></section>

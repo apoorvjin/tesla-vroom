@@ -1,0 +1,457 @@
+// Car-to-car rooms: a group shares a room code; members see who's in, send quick bubbles or
+// typed messages, and talk push-to-talk (short voice clips, played walkie-talkie style).
+// Messages relay through Supabase Realtime (broadcast + presence). Nothing is stored: a room
+// exists while people are in it, and a newcomer gets recent text from members already there.
+
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const BUBBLES = [
+  'Hi everyone', 'On my way', 'Follow me', 'Pull over at next stop', 'Need to charge', 'Coffee break?',
+  'OK', 'Wait for me', 'Hazard ahead', 'Police ahead', 'Slow down', 'Race you!',
+];
+const MAX_TEXT = 200;
+const MAX_VOICE_S = 15;
+const MAX_AUDIO_B64 = 220000; // ~160 KB of audio
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I lookalikes
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- identity ----------
+function loadMe() {
+  // The name is remembered per device; the id is per tab, so two tabs count as two cars.
+  let id = sessionStorage.getItem('vroom:id');
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+    sessionStorage.setItem('vroom:id', id);
+  }
+  const name = (localStorage.getItem('vroom:name') || '').slice(0, 24) || 'Car ' + (100 + Math.floor(Math.random() * 900));
+  localStorage.setItem('vroom:name', name);
+  return { id, name, color: colorFor(id) };
+}
+function colorFor(id) {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 70% 62%)`;
+}
+function newCode() {
+  const r = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(r, (b) => CODE_ABC[b % CODE_ABC.length]).join('');
+}
+const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+const showCode = (c) => c.slice(0, 3) + '-' + c.slice(3);
+
+// ---------- transports ----------
+// Supabase Realtime: one channel per room.
+class SupabaseTransport {
+  constructor() { this.client = null; this.ch = null; }
+  async join(code, me, on) {
+    const { RealtimeClient } = await import('./vendor/realtime.js');
+    const ws = SUPABASE_URL.replace(/^http/, 'ws').replace(/\/$/, '') + '/realtime/v1';
+    this.client = new RealtimeClient(ws, { params: { apikey: SUPABASE_ANON_KEY, eventsPerSecond: 20 } });
+    const ch = this.client.channel('vroom-room-' + code, { config: { broadcast: { self: false }, presence: { key: me.id } } });
+    this.ch = ch;
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => on.message(payload));
+    ch.on('presence', { event: 'sync' }, () => {
+      const st = ch.presenceState();
+      on.members(Object.values(st).map((arr) => arr[0]).filter(Boolean));
+    });
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Timed out connecting to the room server.')), 12000);
+      ch.subscribe(async (status, err) => {
+        if (status === 'SUBSCRIBED') {
+          clearTimeout(t);
+          await ch.track({ id: me.id, name: me.name, color: me.color, at: Date.now() });
+          resolve();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          clearTimeout(t);
+          reject(err || new Error('Could not connect to the room server.'));
+        }
+      });
+    });
+  }
+  send(msg) { return this.ch.send({ type: 'broadcast', event: 'm', payload: msg }); }
+  rename(me) { return this.ch.track({ id: me.id, name: me.name, color: me.color, at: Date.now() }); }
+  async leave() {
+    try { await this.ch?.untrack(); } catch {}
+    try { if (this.ch) await this.client.removeChannel(this.ch); } catch {}
+    try { this.client?.disconnect(); } catch {}
+  }
+}
+
+// Same-device test transport (browser tabs), used with ?transport=local.
+class LocalTransport {
+  async join(code, me, on) {
+    this.me = me; this.on = on; this.peers = new Map();
+    this.bc = new BroadcastChannel('vroom-room-' + code);
+    this.bc.onmessage = ({ data }) => {
+      if (data.t === 'p') { this.peers.set(data.p.id, { ...data.p, seen: Date.now() }); this.sync(); }
+      else if (data.t === 'bye') { this.peers.delete(data.id); this.sync(); }
+      else if (data.t === 'm') on.message(data.m);
+    };
+    this.beat = () => this.bc.postMessage({ t: 'p', p: { id: me.id, name: me.name, color: me.color, at: this.at } });
+    this.at = Date.now();
+    this.timer = setInterval(() => { this.beat(); this.sync(); }, 1000);
+    this.beat();
+    this.sync();
+  }
+  sync() {
+    const now = Date.now();
+    for (const [id, p] of this.peers) if (now - p.seen > 3500) this.peers.delete(id);
+    this.on.members([{ id: this.me.id, name: this.me.name, color: this.me.color, at: this.at }, ...this.peers.values()]);
+  }
+  send(msg) { this.bc.postMessage({ t: 'm', m: msg }); }
+  rename(me) { this.me = me; this.beat(); this.sync(); }
+  leave() { clearInterval(this.timer); this.bc.postMessage({ t: 'bye', id: this.me.id }); this.bc.close(); }
+}
+
+// ---------- message checks (anyone with the code can send, so validate everything) ----------
+function valid(m) {
+  if (!m || typeof m !== 'object') return null;
+  const str = (v, n) => typeof v === 'string' && v.length > 0 && v.length <= n;
+  if (!str(m.id, 64) || !str(m.from, 64) || !str(m.name, 24) || typeof m.ts !== 'number') return null;
+  const base = { id: m.id, from: m.from, name: m.name, ts: m.ts, color: colorFor(m.from) };
+  switch (m.kind) {
+    case 'bubble':
+    case 'text':
+      return str(m.text, MAX_TEXT) ? { ...base, kind: m.kind, text: m.text } : null;
+    case 'voice':
+      if (!str(m.audio, MAX_AUDIO_B64) || !str(m.mime, 60) || !/^audio\//.test(m.mime)) return null;
+      return { ...base, kind: 'voice', audio: m.audio, mime: m.mime, dur: Math.min(MAX_VOICE_S + 1, Math.max(0, Number(m.dur) || 0)) };
+    case 'hello':
+      return { ...base, kind: 'hello' };
+    case 'history':
+      if (!str(m.to, 64) || !Array.isArray(m.items)) return null;
+      return { ...base, kind: 'history', to: m.to, items: m.items.slice(-30).map(valid).filter((x) => x && (x.kind === 'text' || x.kind === 'bubble')) };
+    default:
+      return null;
+  }
+}
+
+// ---------- room state ----------
+const me = loadMe();
+let transport = null;
+let room = null;      // code
+let members = [];
+let feed = [];        // messages shown
+const seenIds = new Set();
+const historyAnswered = new Set();
+let moving = false, speedAt = 0;
+
+const params = new URLSearchParams(location.search);
+const useLocal = params.get('transport') === 'local';
+const configured = useLocal || (SUPABASE_URL && SUPABASE_ANON_KEY);
+
+function status(msg) { $('roomStatus').textContent = msg; }
+const mid = () => me.id.slice(0, 8) + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+
+async function join(code) {
+  code = cleanCode(code);
+  if (code.length !== 6) return status('A room code has 6 letters and numbers, like ABC-234.');
+  if (!configured) return status('Rooms aren\'t set up yet: the site needs its Supabase project details (see the README).');
+  status('Connecting…');
+  $('createRoom').disabled = $('joinRoom').disabled = true;
+  try {
+    transport = useLocal ? new LocalTransport() : new SupabaseTransport();
+    await transport.join(code, me, { message: receive, members: setMembers });
+  } catch (e) {
+    status((e && e.message) || 'Could not join the room.');
+    transport = null;
+    $('createRoom').disabled = $('joinRoom').disabled = false;
+    return;
+  }
+  room = code;
+  feed = [];
+  seenIds.clear();
+  localStorage.setItem('vroom:lastRoom', code);
+  history.replaceState(null, '', '?room=' + code + (useLocal ? '&transport=local' : ''));
+  $('roomCode').textContent = showCode(code);
+  $('lobby').hidden = true;
+  $('inroom').hidden = false;
+  status('');
+  renderFeed();
+  updateTyping();
+  send({ kind: 'hello' });
+  system(`You joined room ${showCode(code)}. Share the code so others can join.`);
+}
+
+async function leave() {
+  stopRecording(true);
+  releaseMic();
+  try { await transport?.leave(); } catch {}
+  transport = null;
+  room = null;
+  members = [];
+  $('inroom').hidden = true;
+  $('lobby').hidden = false;
+  $('createRoom').disabled = $('joinRoom').disabled = false;
+  history.replaceState(null, '', location.pathname + (useLocal ? '?transport=local' : ''));
+  speechSynthesis?.cancel?.();
+}
+
+function send(partial) {
+  if (!transport) return null;
+  const m = { id: mid(), from: me.id, name: me.name, ts: Date.now(), ...partial };
+  try { transport.send(m); } catch {}
+  return m;
+}
+
+function receive(raw) {
+  const m = valid(raw);
+  if (!m || m.from === me.id) return;
+  if (m.kind === 'hello') return answerHello(m);
+  if (m.kind === 'history') {
+    historyAnswered.add(m.to);
+    if (m.to !== me.id) return;
+    m.items.forEach((x) => add(x, { quiet: true }));
+    return;
+  }
+  add(m);
+}
+
+// A newcomer says hello; one member (after a random pause, unless someone beat them to it)
+// sends the recent text messages so the newcomer has context.
+function answerHello(m) {
+  const items = feed.filter((x) => x.kind === 'text' || x.kind === 'bubble').slice(-20)
+    .map(({ id, from, name, ts, kind, text }) => ({ id, from, name, ts, kind, text }));
+  if (!items.length) return;
+  setTimeout(() => {
+    if (historyAnswered.has(m.from) || !transport) return;
+    historyAnswered.add(m.from);
+    send({ kind: 'history', to: m.from, items });
+  }, 200 + Math.random() * 900);
+}
+
+function add(m, { quiet = false } = {}) {
+  if (seenIds.has(m.id)) return;
+  seenIds.add(m.id);
+  feed.push(m);
+  feed.sort((a, b) => a.ts - b.ts);
+  if (feed.length > 80) feed.splice(0, feed.length - 80);
+  renderFeed();
+  if (quiet || m.from === me.id) return;
+  chirp();
+  if (m.kind === 'voice') { if ($('autoPlay').checked) queueVoice(m); }
+  else if ($('readAloud').checked) speak(`${m.name} says: ${m.text}`);
+}
+function system(text) {
+  feed.push({ id: mid(), kind: 'system', text, ts: Date.now() });
+  renderFeed();
+}
+
+function setMembers(list) {
+  const prevMembers = members;
+  const before = new Set(members.map((p) => p.id));
+  members = list.sort((a, b) => (a.at || 0) - (b.at || 0));
+  const now = new Set(members.map((p) => p.id));
+  if (room) {
+    members.forEach((p) => { if (!before.has(p.id) && p.id !== me.id && before.size) system(`${p.name} joined`); });
+    prevMembers.forEach((p) => { if (!now.has(p.id)) system(`${p.name} left`); });
+  }
+  $('members').innerHTML = members.map((p) =>
+    `<span class="member" style="--c:${colorFor(p.id)}">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>`).join('');
+  $('memberCount').textContent = members.length === 1 ? 'Just you so far' : `${members.length} cars in the room`;
+}
+
+// ---------- rendering ----------
+function time(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+function renderFeed() {
+  const el = $('feed');
+  if (!feed.length) { el.innerHTML = '<div class="empty">No messages yet. Tap a bubble or hold to talk.</div>'; return; }
+  el.innerHTML = feed.map((m) => {
+    if (m.kind === 'system') return `<div class="sys">${esc(m.text)}</div>`;
+    const mine = m.from === me.id;
+    const who = `<span class="who" style="color:${m.color || colorFor(m.from)}">${mine ? 'You' : esc(m.name)}</span>`;
+    const body = m.kind === 'voice'
+      ? `<button class="playv" data-id="${esc(m.id)}">&#9654; Voice message · ${m.dur.toFixed(1)} s</button>`
+      : `<span class="txt ${m.kind}">${esc(m.text)}</span>`;
+    return `<div class="msg ${mine ? 'mine' : ''}">${who} <span class="t">${time(m.ts)}</span><div>${body}</div></div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+// ---------- read aloud, chirp, voice playback ----------
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1.05;
+  speechSynthesis.speak(u);
+}
+let actx = null;
+function chirp() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime;
+    [880, 1320].forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.15, t + i * 0.09 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.12);
+      o.connect(g).connect(actx.destination);
+      o.start(t + i * 0.09);
+      o.stop(t + i * 0.09 + 0.15);
+    });
+  } catch {}
+}
+const voiceQueue = [];
+let playing = null;
+function queueVoice(m) { voiceQueue.push(m); if (!playing) playNext(); }
+function playNext() {
+  const m = voiceQueue.shift();
+  if (!m) { playing = null; duck(false); return; }
+  const bytes = Uint8Array.from(atob(m.audio), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: m.mime }));
+  const a = new Audio(url);
+  playing = a;
+  duck(true);
+  const done = () => { URL.revokeObjectURL(url); playNext(); };
+  a.onended = done;
+  a.onerror = done;
+  a.play().catch(done);
+}
+// Lower the engine sounds while someone is talking.
+function duck(on) { window.dispatchEvent(new CustomEvent('vroom-duck', { detail: on })); }
+
+// ---------- push to talk ----------
+let stream = null, rec = null, chunks = [], recStart = 0, recTimer = null;
+function pickMime() {
+  const opts = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4'];
+  return (window.MediaRecorder && opts.find((t) => MediaRecorder.isTypeSupported(t))) || '';
+}
+async function getMic() {
+  if (stream) return stream;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('This browser does not let websites use the microphone. Bubbles and typed messages still work.');
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  return stream;
+}
+function releaseMic() { stream?.getTracks().forEach((t) => t.stop()); stream = null; }
+async function startRecording() {
+  if (rec) return;
+  const ptt = $('ptt');
+  try { await getMic(); } catch (e) {
+    $('pttNote').textContent = e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it for this site in the browser settings.' : e.message;
+    return;
+  }
+  if (!pttHeld) return; // let go before the mic was ready
+  const mime = pickMime();
+  rec = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 24000 });
+  chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.onstop = finishRecording;
+  rec.start();
+  recStart = performance.now();
+  ptt.classList.add('rec');
+  duck(true);
+  recTimer = setInterval(() => {
+    const s = (performance.now() - recStart) / 1000;
+    ptt.querySelector('span').textContent = `Recording… ${s.toFixed(0)} s (let go to send)`;
+    if (s >= MAX_VOICE_S) stopRecording();
+  }, 200);
+}
+let cancelled = false;
+function stopRecording(cancel = false) {
+  if (!rec) return;
+  cancelled = cancel;
+  clearInterval(recTimer);
+  try { rec.stop(); } catch {}
+}
+async function finishRecording() {
+  const r = rec;
+  rec = null;
+  const ptt = $('ptt');
+  ptt.classList.remove('rec');
+  ptt.querySelector('span').textContent = 'Hold to talk';
+  duck(false);
+  const dur = (performance.now() - recStart) / 1000;
+  if (cancelled || dur < 0.5) { if (!cancelled) $('pttNote').textContent = 'Hold the button while you talk.'; return; }
+  const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
+  const b64 = await new Promise((res) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result).split(',')[1] || '');
+    fr.readAsDataURL(blob);
+  });
+  if (b64.length > MAX_AUDIO_B64) { $('pttNote').textContent = 'That clip was too long to send.'; return; }
+  const m = send({ kind: 'voice', audio: b64, mime: blob.type.split(';')[0] || 'audio/webm', dur: Math.round(dur * 10) / 10 });
+  if (m) add(valid(m), { quiet: true });
+  $('pttNote').textContent = '';
+}
+let pttHeld = false;
+
+// ---------- typing only while stopped ----------
+// Drive Sync reports speed; while the car is moving the keyboard is turned off.
+window.addEventListener('vroom-speed', (e) => { moving = e.detail > 5; speedAt = Date.now(); updateTyping(); });
+setInterval(() => { if (moving && Date.now() - speedAt > 6000) { moving = false; updateTyping(); } }, 2000);
+function updateTyping() {
+  const input = $('textMsg');
+  input.disabled = moving;
+  $('textSend').disabled = moving;
+  input.placeholder = moving ? 'Typing is off while driving: use bubbles or hold to talk' : 'Type a message';
+}
+
+// ---------- wiring ----------
+export function initRooms() {
+  $('myName').value = me.name;
+  $('myName').addEventListener('change', () => {
+    const v = $('myName').value.trim().slice(0, 24) || me.name;
+    me.name = v;
+    $('myName').value = v;
+    localStorage.setItem('vroom:name', v);
+    transport?.rename(me);
+  });
+  $('createRoom').addEventListener('click', () => join(newCode()));
+  $('joinRoom').addEventListener('click', () => join($('joinCode').value));
+  $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join($('joinCode').value); });
+  $('joinCode').addEventListener('input', (e) => {
+    const c = cleanCode(e.target.value);
+    e.target.value = c.length > 3 ? showCode(c) : c;
+  });
+  $('leaveRoom').addEventListener('click', leave);
+  $('copyLink').addEventListener('click', async () => {
+    const link = location.origin + location.pathname + '?room=' + room;
+    try { await navigator.clipboard.writeText(link); $('copyLink').textContent = 'Link copied'; }
+    catch { prompt('Share this link:', link); }
+    setTimeout(() => ($('copyLink').textContent = 'Copy invite link'), 2000);
+  });
+  $('bubbles').innerHTML = BUBBLES.map((b) => `<button class="bubble">${esc(b)}</button>`).join('');
+  $('bubbles').addEventListener('click', (e) => {
+    const b = e.target.closest('.bubble');
+    if (!b) return;
+    const m = send({ kind: 'bubble', text: b.textContent });
+    if (m) add(valid(m), { quiet: true });
+  });
+  $('textForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('textMsg').value.trim().slice(0, MAX_TEXT);
+    if (!text || moving) return;
+    const m = send({ kind: 'text', text });
+    if (m) add(valid(m), { quiet: true });
+    $('textMsg').value = '';
+  });
+  $('feed').addEventListener('click', (e) => {
+    const b = e.target.closest('.playv');
+    if (!b) return;
+    const m = feed.find((x) => x.id === b.dataset.id);
+    if (m) queueVoice(m);
+  });
+  const ptt = $('ptt');
+  ptt.addEventListener('pointerdown', (e) => { ptt.setPointerCapture(e.pointerId); pttHeld = true; startRecording(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => ptt.addEventListener(ev, () => { if (!pttHeld) return; pttHeld = false; stopRecording(); }));
+  ptt.addEventListener('contextmenu', (e) => e.preventDefault());
+  $('micTest').addEventListener('click', async () => {
+    try { await getMic(); $('pttNote').textContent = 'Microphone works. Hold the button to talk.'; }
+    catch (e) { $('pttNote').textContent = e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it for this site in the browser settings.' : e.message; }
+  });
+  ['readAloud', 'autoPlay'].forEach((id) => {
+    const saved = localStorage.getItem('vroom:' + id);
+    if (saved !== null) $(id).checked = saved === '1';
+    $(id).addEventListener('change', () => localStorage.setItem('vroom:' + id, $(id).checked ? '1' : '0'));
+  });
+  const fromLink = cleanCode(params.get('room'));
+  if (fromLink.length === 6) {
+    $('joinCode').value = showCode(fromLink);
+    status('You were invited to this room. Tap Join.');
+  }
+  if (!configured) status('Rooms need one-time setup (Supabase project details in config.js).');
+  window.addEventListener('pagehide', () => { try { transport?.leave(); } catch {} });
+}
