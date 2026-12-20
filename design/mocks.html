@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vroom — 5 design directions</title>
+<meta name="claude:search" content="A gallery of five full-screen UI mockups for an in-car engine sound and car-to-car chat web app, drawn at a 16:10 car touchscreen size. Directions include cockpit tabs, an analog instrument cluster, a driver and passenger split screen, a racing garage look and a light minimal layout, with a comparison table.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0f12; color: #e9edf2; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .page { max-width: 1400px; margin: 0 auto; padding: 48px 32px 80px; }
+  h1 { font-size: 40px; margin: 0 0 8px; letter-spacing: -0.5px; }
+  .lead { color: #9aa5b4; font-size: 18px; max-width: 900px; margin: 0 0 28px; }
+  .flaws { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 56px; }
+  .flaw { background: #161a20; border: 1px solid #262d37; border-radius: 14px; padding: 14px 16px; color: #c5cdd8; font-size: 15px; }
+  .flaw b { display: block; color: #fff; margin-bottom: 2px; }
+  .var { margin: 0 0 72px; }
+  .varhead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .num { font-size: 15px; font-weight: 800; letter-spacing: 2px; color: #ff6a3d; }
+  .var h2 { font-size: 30px; margin: 0; }
+  .idea { color: #b9c2ce; font-size: 17px; margin: 0 0 14px; max-width: 980px; }
+  .notes { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .note { background: #161a20; border: 1px solid #262d37; border-radius: 12px; padding: 10px 14px; font-size: 14px; color: #c5cdd8; flex: 1 1 280px; }
+  .note b { color: #fff; }
+  .stage { width: 100%; aspect-ratio: 16 / 10; position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); border: 1px solid #2a313b; }
+  .frame { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; transform-origin: 0 0; overflow: hidden; }
+  table.cmp { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+  .cmp th, .cmp td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #262d37; vertical-align: top; }
+  .cmp th { color: #9aa5b4; font-weight: 600; }
+  .cmp td:first-child { font-weight: 700; white-space: nowrap; }
+  .dots { letter-spacing: 3px; color: #ff6a3d; }
+  svg { display: block; }
+
+  /* ================= 1. COCKPIT TABS ================= */
+  .m1 { background: #0b0d10; color: #eef2f6; font-family: system-ui, sans-serif; display: grid; grid-template-rows: 64px 1fr 104px; }
+  .m1 .top { display: flex; align-items: center; justify-content: space-between; padding: 0 28px; border-bottom: 1px solid #20262e; }
+  .m1 .logo { font-weight: 800; font-size: 24px; display: flex; gap: 10px; align-items: center; }
+  .m1 .logo i { width: 30px; height: 30px; border-radius: 8px; background: #e23b3b; display: inline-block; }
+  .m1 .chip { padding: 8px 16px; border-radius: 999px; background: #181d24; border: 1px solid #2a313b; font-size: 16px; }
+  .m1 .chip b { color: #ff6a3d; }
+  .m1 .live { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #34d27b; margin-right: 8px; }
+  .m1 .main { display: grid; grid-template-columns: 1fr 360px; gap: 24px; padding: 28px; }
+  .m1 .speed { background: radial-gradient(circle at 50% 30%, #1a1f27, #0f1216); border: 1px solid #222932; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+  .m1 .big { font-size: 200px; font-weight: 800; line-height: .9; letter-spacing: -6px; }
+  .m1 .unit { font-size: 26px; color: #8e99a8; margin-top: 6px; }
+  .m1 .gear { position: absolute; top: 24px; left: 28px; font-size: 20px; color: #8e99a8; }
+  .m1 .gear b { display: block; font-size: 64px; color: #fff; line-height: 1; }
+  .m1 .rpmbar { width: 76%; height: 18px; background: #1d232b; border-radius: 9px; margin-top: 30px; overflow: hidden; }
+  .m1 .rpmbar i { display: block; height: 100%; width: 62%; background: linear-gradient(90deg, #e23b3b, #ff9a3d); border-radius: 9px; }
+  .m1 .side { display: flex; flex-direction: column; gap: 16px; }
+  .m1 .card { background: #14181e; border: 1px solid #222932; border-radius: 22px; padding: 20px; }
+  .m1 .card h4 { margin: 0 0 8px; font-size: 16px; color: #8e99a8; font-weight: 600; }
+  .m1 .bigbtn { width: 100%; height: 86px; border-radius: 22px; border: 0; background: #e23b3b; color: #fff; font-size: 26px; font-weight: 800; }
+  .m1 .vol { height: 14px; background: #1d232b; border-radius: 7px; overflow: hidden; }
+  .m1 .vol i { display: block; width: 78%; height: 100%; background: #e23b3b; }
+  .m1 .msg { font-size: 20px; } .m1 .msg b { color: #5fd3a8; }
+  .m1 .tabs { display: grid; grid-template-columns: repeat(4, 1fr) 150px; border-top: 1px solid #20262e; background: #0f1216; }
+  .m1 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 18px; color: #7d8897; font-weight: 600; position: relative; }
+  .m1 .tab svg { width: 34px; height: 34px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .m1 .tab.on { color: #fff; } .m1 .tab.on::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 4px; background: #e23b3b; border-radius: 0 0 4px 4px; }
+  .m1 .badge { position: absolute; top: 14px; right: 34%; background: #e23b3b; color: #fff; font-size: 13px; border-radius: 999px; padding: 1px 8px; }
+  .m1 .ptt { margin: 10px; border-radius: 26px; background: #e23b3b; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; color: #fff; box-shadow: 0 0 0 6px rgba(226,59,59,.18); }
+  .m1 .ptt svg { width: 34px; height: 34px; fill: #fff; }
+
+  /* ================= 2. INSTRUMENT CLUSTER ================= */
+  .m2 { background: radial-gradient(ellipse at 50% 20%, #0f1b2e, #060a12 70%); color: #f2e6cf; font-family: "Avenir Next", system-ui, sans-serif; }
+  .m2 .lcd { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .m2 .head { position: absolute; top: 22px; left: 32px; right: 32px; display: flex; justify-content: space-between; font-size: 15px; letter-spacing: 3px; color: #8a97ad; text-transform: uppercase; }
+  .m2 .head b { color: #ffb347; }
+  .m2 .g { position: absolute; }
+  .m2 .label { text-align: center; letter-spacing: 3px; font-size: 14px; color: #8a97ad; text-transform: uppercase; }
+  .m2 .radio { position: absolute; right: 40px; top: 120px; width: 330px; height: 470px; border-radius: 28px; background: linear-gradient(180deg, #111c2e, #0a111d); border: 1px solid #22324b; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+  .m2 .freq { background: #1d1405; border: 1px solid #5a3a0a; border-radius: 14px; padding: 12px 16px; color: #ffb347; font-size: 34px; letter-spacing: 4px; text-shadow: 0 0 12px rgba(255,179,71,.6); }
+  .m2 .freq small { display: block; font-size: 12px; letter-spacing: 2px; color: #b07a2a; text-shadow: none; }
+  .m2 .ticker { font-size: 17px; color: #d8cdb6; line-height: 1.35; } .m2 .ticker b { color: #7fd1ff; }
+  .m2 .pttc { margin-top: auto; height: 150px; border-radius: 22px; background: radial-gradient(circle at 50% 35%, #ff9a3d, #c0561a); color: #1a0d03; font-weight: 900; font-size: 22px; letter-spacing: 2px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 30px rgba(255,140,50,.35); }
+  .m2 .strip { position: absolute; left: 32px; right: 32px; bottom: 26px; display: flex; gap: 12px; }
+  .m2 .eng { flex: 1; height: 86px; border-radius: 18px; background: #0f1828; border: 1px solid #22324b; padding: 12px 14px; font-size: 16px; color: #c9bfa9; display: flex; flex-direction: column; justify-content: space-between; }
+  .m2 .eng svg { width: 100%; height: 26px; }
+  .m2 .eng.on { border-color: #ffb347; color: #fff; box-shadow: 0 0 0 2px rgba(255,179,71,.25) inset; }
+
+  /* ================= 3. DRIVER | PASSENGER ================= */
+  .m3 { background: #111413; color: #e8efec; font-family: system-ui, sans-serif; display: grid; grid-template-columns: 500px 1fr; }
+  .m3 .drv { background: #0b0e0d; border-right: 2px solid #1f2a25; padding: 26px; display: flex; flex-direction: column; gap: 16px; }
+  .m3 .zone { font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #5ee0a8; font-weight: 800; display: flex; justify-content: space-between; }
+  .m3 .zone span { color: #6c7a74; letter-spacing: 1px; font-weight: 600; text-transform: none; font-size: 14px; }
+  .m3 .ptt { height: 230px; border-radius: 30px; background: linear-gradient(160deg, #1d4d3a, #0f2a20); border: 3px solid #2f8b63; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; gap: 10px; }
+  .m3 .ptt small { font-size: 17px; color: #9fd9bf; font-weight: 600; }
+  .m3 .bub { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .m3 .bub div { height: 74px; border-radius: 20px; background: #18201d; border: 1px solid #27332e; display: flex; align-items: center; justify-content: center; font-size: 21px; font-weight: 700; }
+  .m3 .ds { margin-top: auto; display: flex; align-items: center; justify-content: space-between; background: #18201d; border-radius: 20px; padding: 16px 20px; font-size: 20px; }
+  .m3 .ds b { font-size: 40px; }
+  .m3 .sw { width: 78px; height: 44px; border-radius: 22px; background: #2f8b63; position: relative; } .m3 .sw::after { content: ""; position: absolute; right: 5px; top: 5px; width: 34px; height: 34px; border-radius: 50%; background: #fff; }
+  .m3 .pas { padding: 26px 30px; display: flex; flex-direction: column; gap: 16px; }
+  .m3 .ptabs { display: flex; gap: 10px; }
+  .m3 .ptabs div { padding: 12px 24px; border-radius: 999px; background: #1a201e; color: #9aa9a2; font-weight: 700; font-size: 18px; } .m3 .ptabs .on { background: #e8efec; color: #111; }
+  .m3 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+  .m3 .panel { background: #171c1a; border: 1px solid #242e2a; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .m3 .panel h4 { margin: 0; font-size: 15px; color: #8a9a93; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+  .m3 .line { font-size: 18px; } .m3 .line b { color: #5ee0a8; } .m3 .line.me { text-align: right; } .m3 .line.me span { background: #234238; padding: 8px 14px; border-radius: 14px; display: inline-block; }
+  .m3 .line span { background: #222a27; padding: 8px 14px; border-radius: 14px; display: inline-block; margin-top: 3px; }
+  .m3 .sgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .m3 .sgrid div { height: 70px; border-radius: 16px; background: #1f2724; padding: 10px 14px; font-weight: 700; font-size: 17px; display: flex; align-items: flex-end; } .m3 .sgrid .on { outline: 2px solid #5ee0a8; }
+  .m3 .typ { height: 58px; border-radius: 16px; background: #1f2724; color: #6c7a74; display: flex; align-items: center; padding: 0 18px; font-size: 18px; }
+
+  /* ================= 4. GARAGE ================= */
+  .m4 { background: #0a0a0a; color: #fff; font-family: "Helvetica Neue", Arial, sans-serif; }
+  .m4 .hero { position: absolute; left: 0; right: 0; top: 0; height: 470px; background: linear-gradient(115deg, #151515 55%, #f5c400 55%, #f5c400 57%, #151515 57%); padding: 34px 40px; }
+  .m4 .kick { font-size: 15px; letter-spacing: 4px; color: #f5c400; font-weight: 800; }
+  .m4 .name { font-size: 76px; font-weight: 900; line-height: 1; margin: 10px 0 8px; text-transform: uppercase; letter-spacing: -1px; font-style: italic; }
+  .m4 .spec { display: flex; gap: 26px; color: #bdbdbd; font-size: 18px; } .m4 .spec b { color: #fff; display: block; font-size: 30px; }
+  .m4 .acts { position: absolute; left: 40px; bottom: 34px; display: flex; gap: 14px; }
+  .m4 .act { height: 78px; padding: 0 32px; border-radius: 16px; background: #222; display: flex; align-items: center; font-size: 22px; font-weight: 800; border: 2px solid #333; } .m4 .act.y { background: #f5c400; color: #000; border-color: #f5c400; }
+  .m4 .car { position: absolute; right: 60px; top: 90px; width: 560px; }
+  .m4 .row { position: absolute; left: 40px; right: 40px; bottom: 34px; display: flex; gap: 14px; }
+  .m4 .gc { flex: 1; height: 210px; border-radius: 18px; background: #161616; border: 2px solid #262626; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+  .m4 .gc::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--c); }
+  .m4 .gc.on { border-color: #f5c400; }
+  .m4 .gc b { font-size: 19px; text-transform: uppercase; font-style: italic; } .m4 .gc small { color: #9a9a9a; font-size: 14px; }
+  .m4 .gc svg { width: 100%; height: 70px; }
+  .m4 .drawer { position: absolute; right: 0; top: 110px; width: 68px; height: 300px; background: #f5c400; color: #000; border-radius: 18px 0 0 18px; display: flex; align-items: center; justify-content: center; }
+  .m4 .drawer span { transform: rotate(-90deg); white-space: nowrap; font-weight: 900; letter-spacing: 2px; font-size: 17px; }
+
+  /* ================= 5. LIGHT MINIMAL ================= */
+  .m5 { background: #f3f4f6; color: #111827; font-family: "Inter", system-ui, sans-serif; display: grid; grid-template-columns: 120px 1fr; }
+  .m5 .rail { background: #fff; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0; }
+  .m5 .ri { width: 92px; height: 92px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 15px; color: #6b7280; font-weight: 600; }
+  .m5 .ri svg { width: 32px; height: 32px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .m5 .ri.on { background: #eef2ff; color: #3b5bfd; }
+  .m5 .body { padding: 32px 40px; display: grid; grid-template-columns: 1fr 360px; grid-template-rows: auto 1fr auto; gap: 20px 28px; }
+  .m5 .title { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  .m5 .title h3 { font-size: 46px; margin: 0; letter-spacing: -1px; font-weight: 800; }
+  .m5 .title h3 small { display: block; font-size: 16px; color: #6b7280; letter-spacing: 0; font-weight: 600; }
+  .m5 .avs { display: flex; } .m5 .avs span { width: 54px; height: 54px; border-radius: 50%; border: 3px solid #f3f4f6; margin-left: -10px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; font-size: 18px; }
+  .m5 .feed { background: #fff; border-radius: 24px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .m5 .it { display: flex; gap: 12px; align-items: flex-start; font-size: 20px; } .m5 .it .a { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+  .m5 .it small { display: block; font-size: 14px; color: #6b7280; } .m5 .it.me { flex-direction: row-reverse; text-align: right; }
+  .m5 .pill { display: inline-block; padding: 8px 16px; border-radius: 16px; background: #f3f4f6; margin-top: 2px; } .m5 .me .pill { background: #3b5bfd; color: #fff; }
+  .m5 .voice { display: inline-flex; gap: 10px; align-items: center; padding: 8px 16px; border-radius: 16px; background: #ecfdf5; color: #047857; font-weight: 700; margin-top: 2px; }
+  .m5 .pttw { grid-row: 2 / 4; grid-column: 2; background: #fff; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .m5 .circle { width: 230px; height: 230px; border-radius: 50%; background: #3b5bfd; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; box-shadow: 0 0 0 16px #eef2ff, 0 0 0 32px #f6f8ff; }
+  .m5 .circle svg { width: 54px; height: 54px; fill: #fff; margin-bottom: 6px; }
+  .m5 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .m5 .chips span { padding: 14px 22px; border-radius: 999px; background: #fff; border: 1px solid #e5e7eb; font-size: 19px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Vroom: 5 design directions</h1>
+  <p class="lead">Each mock is drawn at the car screen's 16:10 landscape shape (1280 × 800) and scales to fit your window. They're static pictures of the main screen: pick one (or mix parts) and I'll build it into the real site.</p>
+
+  <div class="flaws">
+    <div class="flaw"><b>One long scroll</b>Drive Sync, Rev Pad, Rooms and sounds are stacked, so you scroll to find things on a car screen.</div>
+    <div class="flaw"><b>Too much small grey text</b>Explanations crowd the screen and are hard to read at a glance.</div>
+    <div class="flaw"><b>Push-to-talk is buried</b>It only exists inside the Rooms panel, not from wherever you are.</div>
+    <div class="flaw"><b>Weak hierarchy</b>Every tile looks the same, and it's unclear which engine is active.</div>
+    <div class="flaw"><b>Room status hidden</b>You can't see you're in a room, or new messages, without scrolling.</div>
+  </div>
+
+  <!-- ===================== 1 ===================== -->
+  <section class="var">
+    <div class="varhead"><span class="num">DIRECTION 1</span><h2>Cockpit Tabs</h2></div>
+    <p class="idea">The current look, reorganised: one mode fills the screen at a time, with a big tab bar at the bottom (Drive, Rev, Sounds, Rooms). Push-to-talk lives in the tab bar, so it's one tap away from every screen.</p>
+    <div class="notes">
+      <div class="note"><b>Best for:</b> the smallest change from today. Huge, glanceable numbers; no scrolling at all.</div>
+      <div class="note"><b>Trade-off:</b> you see one thing at a time, so Rev Pad and Drive Sync are on different tabs.</div>
+    </div>
+    <div class="stage"><div class="frame m1">
+      <div class="top">
+        <div class="logo"><i></i>Vroom</div>
+        <div class="chip">Engine: <b>V8 Muscle</b></div>
+        <div class="chip"><span class="live"></span>Room F9S-WBW · 3 cars</div>
+      </div>
+      <div class="main">
+        <div class="speed">
+          <div class="gear">GEAR<b>3</b></div>
+          <div class="big">64</div>
+          <div class="unit">km/h · 3,400 rpm</div>
+          <div class="rpmbar"><i></i></div>
+        </div>
+        <div class="side">
+          <button class="bigbtn">Stop Drive Sync</button>
+          <div class="card"><h4>Engine volume</h4><div class="vol"><i></i></div></div>
+          <div class="card"><h4>Latest in room</h4><div class="msg"><b>Blue Model 3:</b> Coffee break?</div></div>
+          <div class="card"><h4>Tap a tab below to switch</h4><div style="color:#8e99a8;font-size:16px">Rev pedal, engine clips and chat each get the whole screen.</div></div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab on"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/></svg>Drive</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1116 0"/><path d="M12 18l5-6"/></svg>Rev</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Sounds</div>
+        <div class="tab"><span class="badge">2</span><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Rooms</div>
+        <div class="ptt"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1a7 7 0 006-6.9z"/></svg>HOLD TO TALK</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section class="var">
+    <div class="varhead"><span class="num">DIRECTION 2</span><h2>Instrument Cluster</h2></div>
+    <p class="idea">A night-drive dashboard: a speedometer (Drive Sync) beside a big tachometer that <em>is</em> the rev pedal, and a retro car-radio panel for the room, where the room code reads like a station. Engines sit along the bottom like presets.</p>
+    <div class="notes">
+      <div class="note"><b>Best for:</b> the most "car-like" feel, with everything visible at once and no tabs.</div>
+      <div class="note"><b>Trade-off:</b> the chat history is reduced to the last message; full chat needs a pop-up.</div>
+    </div>
+    <div class="stage"><div class="frame m2">
+      <div class="head"><span>Vroom · <b>Drive Sync on</b></span><span>Engine <b>V8 Muscle</b></span></div>
+      <!-- speedometer -->
+      <div class="g" style="left:40px; top:120px;">
+        <svg width="300" height="300" viewBox="0 0 300 300">
+          <circle cx="150" cy="150" r="138" fill="#0b1424" stroke="#22324b" stroke-width="3"/>
+          <path d="M60 240 A120 120 0 1 1 240 240" fill="none" stroke="#1b2a42" stroke-width="14" stroke-linecap="round"/>
+          <path d="M60 240 A120 120 0 0 1 150 30" fill="none" stroke="#7fd1ff" stroke-width="14" stroke-linecap="round"/>
+          <line x1="150" y1="150" x2="125" y2="45" stroke="#7fd1ff" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="150" cy="150" r="12" fill="#7fd1ff"/>
+          <text x="150" y="215" text-anchor="middle" fill="#fff" font-size="62" font-weight="800" font-family="ui-monospace,Menlo,monospace">64</text>
+          <text x="150" y="245" text-anchor="middle" fill="#8a97ad" font-size="16" letter-spacing="3">KM/H · GEAR 3</text>
+        </svg>
+        <div class="label" style="margin-top:8px">Speed</div>
+      </div>
+      <!-- tachometer / rev pedal -->
+      <div class="g" style="left:370px; top:70px;">
+        <svg width="500" height="500" viewBox="0 0 500 500">
+          <defs><radialGradient id="tg" cx="50%" cy="40%"><stop offset="0" stop-color="#16243b"/><stop offset="1" stop-color="#070c16"/></radialGradient></defs>
+          <circle cx="250" cy="250" r="235" fill="url(#tg)" stroke="#2a3d5c" stroke-width="4"/>
+          <path d="M95 390 A205 205 0 1 1 405 390" fill="none" stroke="#1b2a42" stroke-width="22"/>
+          <path d="M345 82 A205 205 0 0 1 405 390" fill="none" stroke="#ff4d3d" stroke-width="22"/>
+          <path d="M95 390 A205 205 0 0 1 250 45" fill="none" stroke="#ffb347" stroke-width="22"/>
+          <g fill="#8a97ad" font-size="22" font-family="ui-monospace,Menlo,monospace" text-anchor="middle">
+            <text x="105" y="395">0</text><text x="85" y="250">2</text><text x="135" y="125">4</text><text x="250" y="80">5</text><text x="365" y="125">6</text><text x="415" y="250">7</text><text x="395" y="395">8</text></g>
+          <line x1="250" y1="250" x2="300" y2="60" stroke="#ffb347" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="250" cy="250" r="20" fill="#ffb347"/>
+          <text x="250" y="335" text-anchor="middle" fill="#fff" font-size="54" font-weight="800" font-family="ui-monospace,Menlo,monospace">5,200</text>
+          <text x="250" y="368" text-anchor="middle" fill="#8a97ad" font-size="17" letter-spacing="4">RPM · SLIDE UP TO REV</text>
+          <rect x="140" y="400" width="220" height="40" rx="20" fill="#1b2a42"/><rect x="140" y="400" width="154" height="40" rx="20" fill="#ff9a3d"/>
+          <text x="250" y="426" fill="#fff" text-anchor="middle" font-size="17" font-weight="800">THROTTLE 70%</text>
+        </svg>
+      </div>
+      <!-- radio -->
+      <div class="radio">
+        <div class="label" style="text-align:left">Room radio</div>
+        <div class="freq lcd">F9S·WBW<small>3 CARS ON CHANNEL</small></div>
+        <div class="ticker"><b>Blue Model 3:</b> Coffee break at the next stop?</div>
+        <div class="ticker" style="color:#8a97ad;font-size:15px">Quick replies: OK · On my way · Follow me</div>
+        <div class="pttc">HOLD TO TALK</div>
+      </div>
+      <div class="strip">
+        <div class="eng on">V8 Muscle<svg viewBox="0 0 100 20"><path d="M0 10 Q5 2 10 10 T20 10 T30 10 T40 10 T50 10 T60 10 T70 10 T80 10 T90 10 T100 10" fill="none" stroke="#ffb347" stroke-width="2"/></svg></div>
+        <div class="eng">V12 Supercar<svg viewBox="0 0 100 20"><path d="M0 10 Q2.5 4 5 10 T10 10 T15 10 T20 10 T25 10 T30 10 T35 10 T40 10 T45 10 T50 10 T55 10 T60 10 T65 10 T70 10 T75 10 T80 10 T85 10 T90 10 T95 10 T100 10" fill="none" stroke="#5f7393" stroke-width="2"/></svg></div>
+        <div class="eng">Turbo 4<svg viewBox="0 0 100 20"><path d="M0 10 Q8 0 16 10 T32 10 T48 10 T64 10 T80 10 T96 10" fill="none" stroke="#5f7393" stroke-width="2"/></svg></div>
+        <div class="eng">Rally Boxer<svg viewBox="0 0 100 20"><path d="M0 10 Q6 1 12 10 Q15 16 20 10 Q26 3 32 10 T44 10 Q50 18 56 10 T68 10 T80 10 T92 10" fill="none" stroke="#5f7393" stroke-width="2"/></svg></div>
+        <div class="eng">Sport Bike<svg viewBox="0 0 100 20"><path d="M0 10 Q2 5 4 10 T8 10 T12 10 T16 10 T20 10 T24 10 T28 10 T32 10 T36 10 T40 10 T44 10 T48 10 T52 10 T56 10 T60 10 T64 10 T68 10 T72 10 T76 10 T80 10 T84 10 T88 10 T92 10 T96 10 T100 10" fill="none" stroke="#5f7393" stroke-width="2"/></svg></div>
+        <div class="eng">Diesel<svg viewBox="0 0 100 20"><path d="M0 10 Q10 0 20 10 T40 10 T60 10 T80 10 T100 10" fill="none" stroke="#5f7393" stroke-width="2"/></svg></div>
+        <div class="eng">Electric<svg viewBox="0 0 100 20"><path d="M0 14 L100 6" fill="none" stroke="#5f7393" stroke-width="2"/></svg></div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="var">
+    <div class="varhead"><span class="num">DIRECTION 3</span><h2>Driver | Passenger</h2></div>
+    <p class="idea">The screen splits by who's using it. The driver side holds only what's safe while moving: a giant push-to-talk, big quick bubbles and the Drive Sync switch. The passenger side holds chat, typing, the sound board and settings.</p>
+    <div class="notes">
+      <div class="note"><b>Best for:</b> safety, and road trips with a passenger running the fun stuff.</div>
+      <div class="note"><b>Trade-off:</b> it uses more screen for rooms, so engine sounds get less room.</div>
+    </div>
+    <div class="stage"><div class="frame m3">
+      <div class="drv">
+        <div class="zone">Driver <span>Safe while driving</span></div>
+        <div class="ptt">Hold to talk<small>Room F9S-WBW · 3 cars</small></div>
+        <div class="bub"><div>On my way</div><div>Follow me</div><div>Need to charge</div><div>Coffee break?</div><div>OK</div><div>Slow down</div></div>
+        <div class="ds"><div>Drive Sync<br/><b>64</b> km/h</div><div class="sw"></div></div>
+      </div>
+      <div class="pas">
+        <div class="zone">Passenger <span>or when parked</span></div>
+        <div class="ptabs"><div class="on">Chat</div><div>Engine sounds</div><div>Rev pedal</div><div>Settings</div></div>
+        <div class="cols">
+          <div class="panel">
+            <h4>Room chat</h4>
+            <div class="line"><b>Blue Model 3</b><br/><span>Coffee break at the next stop?</span></div>
+            <div class="line"><b>White Model S</b><br/><span>Voice message · 4.2 s ▶</span></div>
+            <div class="line me"><span>On my way</span></div>
+            <div class="line"><b>Blue Model 3</b><br/><span>Exit 14, there's a cafe</span></div>
+            <div class="typ" style="margin-top:auto">Type a message…</div>
+          </div>
+          <div class="panel">
+            <h4>Engine</h4>
+            <div class="sgrid"><div class="on">V8 Muscle</div><div>V8 Cold Start</div><div>V12 Supercar</div><div>Turbo 4</div><div>Rally Boxer</div><div>Sport Bike</div><div>Diesel</div><div>Electric</div></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ===================== 4 ===================== -->
+  <section class="var">
+    <div class="varhead"><span class="num">DIRECTION 4</span><h2>Garage</h2></div>
+    <p class="idea">The engine is the star. The selected engine gets a racing-poster hero with its specs and three big actions (Drive Sync, Rev, Play clip). The other engines park below as livery cards. The room slides out from a tab on the right edge.</p>
+    <div class="notes">
+      <div class="note"><b>Best for:</b> showing off, and making it obvious which engine is active.</div>
+      <div class="note"><b>Trade-off:</b> rooms are one swipe away instead of always visible (a banner shows new messages).</div>
+    </div>
+    <div class="stage"><div class="frame m4">
+      <div class="hero">
+        <div class="kick">SELECTED ENGINE</div>
+        <div class="name">V8 Muscle</div>
+        <div class="spec"><div><b>8</b>cylinders</div><div><b>6,600</b>rpm redline</div><div><b>Cross-plane</b>burble</div></div>
+        <svg class="car" viewBox="0 0 560 220">
+          <path d="M30 160 Q40 120 110 110 L190 70 Q230 52 300 52 L380 56 Q430 60 470 100 L520 112 Q545 120 545 150 L545 165 L30 165 Z" fill="#f5c400"/>
+          <path d="M205 78 L250 62 L300 62 L300 104 L190 104 Z M315 62 L370 64 Q400 68 425 100 L315 104 Z" fill="#151515"/>
+          <rect x="30" y="140" width="515" height="10" fill="#151515" opacity=".35"/>
+          <circle cx="135" cy="168" r="38" fill="#111"/><circle cx="135" cy="168" r="17" fill="#555"/>
+          <circle cx="445" cy="168" r="38" fill="#111"/><circle cx="445" cy="168" r="17" fill="#555"/>
+          <path d="M60 128 L520 128" stroke="#151515" stroke-width="6"/>
+        </svg>
+        <div class="acts"><div class="act y">Drive Sync</div><div class="act">Rev pedal</div><div class="act">Play clip</div></div>
+      </div>
+      <div class="row">
+        <div class="gc on" style="--c:#f5c400"><b>V8 Muscle</b><svg viewBox="0 0 120 50"><path d="M5 40 Q10 22 30 20 L45 10 L80 10 Q95 12 105 24 L115 28 L115 40 Z" fill="#f5c400"/></svg><small>Active</small></div>
+        <div class="gc" style="--c:#e23b3b"><b>V12 Supercar</b><svg viewBox="0 0 120 50"><path d="M5 40 Q15 26 40 22 L60 14 L85 16 Q100 20 115 32 L115 40 Z" fill="#e23b3b"/></svg><small>Smooth, high-revving</small></div>
+        <div class="gc" style="--c:#3d8bff"><b>Turbo 4</b><svg viewBox="0 0 120 50"><path d="M5 40 Q10 26 30 24 L45 14 L78 14 Q92 16 102 26 L115 30 L115 40 Z" fill="#3d8bff"/></svg><small>Whistle + blow-off</small></div>
+        <div class="gc" style="--c:#1f9e5a"><b>Rally Boxer</b><svg viewBox="0 0 120 50"><path d="M5 40 Q8 24 28 22 L42 12 L80 12 Q95 14 104 26 L115 30 L115 40 Z" fill="#1f9e5a"/></svg><small>Off-beat rumble</small></div>
+        <div class="gc" style="--c:#ff7a1a"><b>Sport Bike</b><svg viewBox="0 0 120 50"><circle cx="25" cy="36" r="11" fill="#ff7a1a"/><circle cx="95" cy="36" r="11" fill="#ff7a1a"/><path d="M25 36 L55 18 L80 18 L95 36" stroke="#ff7a1a" stroke-width="6" fill="none"/></svg><small>13,500 rpm</small></div>
+        <div class="gc" style="--c:#9a9a9a"><b>Diesel</b><svg viewBox="0 0 120 50"><path d="M5 40 L5 12 L60 12 L60 22 L100 22 L115 32 L115 40 Z" fill="#9a9a9a"/></svg><small>Knock + clatter</small></div>
+      </div>
+      <div class="drawer"><span>ROOM · 3 CARS · 2 NEW</span></div>
+    </div></div>
+  </section>
+
+  <!-- ===================== 5 ===================== -->
+  <section class="var">
+    <div class="varhead"><span class="num">DIRECTION 5</span><h2>Light Minimal</h2></div>
+    <p class="idea">A calm, bright look that matches the car's own light-mode screens: a left navigation rail, large type, plenty of space, and one obvious action per screen. Shown here: the Rooms screen with a big talk button and members as avatars.</p>
+    <div class="notes">
+      <div class="note"><b>Best for:</b> daytime readability and a premium, uncluttered feel.</div>
+      <div class="note"><b>Trade-off:</b> less "racing" personality; bright at night (a dark version can switch on automatically).</div>
+    </div>
+    <div class="stage"><div class="frame m5">
+      <div class="rail">
+        <div class="ri"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/></svg>Drive</div>
+        <div class="ri"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1116 0"/><path d="M12 18l5-6"/></svg>Rev</div>
+        <div class="ri"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Sounds</div>
+        <div class="ri on"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Rooms</div>
+      </div>
+      <div class="body">
+        <div class="title">
+          <h3><small>Room</small>F9S-WBW</h3>
+          <div class="avs"><span style="background:#ef4444">R</span><span style="background:#3b82f6">B</span><span style="background:#10b981">W</span></div>
+        </div>
+        <div class="feed">
+          <div class="it"><div class="a" style="background:#3b82f6"></div><div><small>Blue Model 3 · 2:41 PM</small><span class="pill">Coffee break at the next stop?</span></div></div>
+          <div class="it"><div class="a" style="background:#10b981"></div><div><small>White Model S · 2:42 PM</small><span class="voice">▶ Voice message · 4.2 s</span></div></div>
+          <div class="it me"><div class="a" style="background:#ef4444"></div><div><small>You · 2:42 PM</small><span class="pill">On my way</span></div></div>
+          <div class="it"><div class="a" style="background:#3b82f6"></div><div><small>Blue Model 3 · 2:43 PM</small><span class="pill">Exit 14, there's a cafe</span></div></div>
+        </div>
+        <div class="pttw">
+          <div class="circle"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1a7 7 0 006-6.9z"/></svg>Hold to talk</div>
+          <div style="color:#6b7280;font-size:17px">Messages are read aloud</div>
+        </div>
+        <div class="chips"><span>On my way</span><span>Follow me</span><span>Need to charge</span><span>Coffee break?</span><span>OK</span><span>Slow down</span></div>
+      </div>
+    </div></div>
+  </section>
+
+  <h2 style="font-size:28px">At a glance</h2>
+  <table class="cmp">
+    <tr><th></th><th>Layout</th><th>Glanceable while driving</th><th>Everything visible at once</th><th>Personality</th><th>Change from today</th></tr>
+    <tr><td>1 · Cockpit Tabs</td><td>Full-screen modes + bottom tabs</td><td class="dots">●●●●○</td><td class="dots">●●○○○</td><td>Dark, red accent (current look)</td><td>Small</td></tr>
+    <tr><td>2 · Instrument Cluster</td><td>Gauges + radio panel, no tabs</td><td class="dots">●●●●○</td><td class="dots">●●●●●</td><td>Night-drive analog, amber</td><td>Large</td></tr>
+    <tr><td>3 · Driver | Passenger</td><td>Split screen by user</td><td class="dots">●●●●●</td><td class="dots">●●●●○</td><td>Graphite, mint green</td><td>Medium</td></tr>
+    <tr><td>4 · Garage</td><td>Engine hero + cards + room drawer</td><td class="dots">●●●○○</td><td class="dots">●●●○○</td><td>Bold racing, yellow/black</td><td>Large</td></tr>
+    <tr><td>5 · Light Minimal</td><td>Left rail + one screen per mode</td><td class="dots">●●●●○</td><td class="dots">●●○○○</td><td>Bright, calm, premium</td><td>Medium</td></tr>
+  </table>
+</div>
+<script>
+  // Scale each 1280x800 mock to its container.
+  function fit() { document.querySelectorAll('.stage').forEach((s) => { s.firstElementChild.style.transform = `scale(${s.clientWidth / 1280})`; }); }
+  addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>
