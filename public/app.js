@@ -2,6 +2,7 @@ import { SOUNDS, buildEngine, loadEngines, enginesReady } from './sounds.js';
 import { initRooms } from './rooms.js';
 import { initTour } from './tour.js';
 import { showMap } from './convoy.js';
+import { watchLocation } from './geo.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
@@ -249,11 +250,10 @@ async function startDrive() {
     status('This browser cannot read location. Turn on Test mode to try it out.');
   } else {
     status('Waiting for GPS…');
-    drive.watch = navigator.geolocation.watchPosition(onFix, (e) => {
-      status(e.code === 1
-        ? 'Location access was blocked. Allow location for this site in the browser settings, or turn on Test mode.'
-        : 'No GPS signal yet (' + e.message + '). Still trying…');
-    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    drive.watch = watchLocation(onFix, (msg, state) => {
+      if (state === 'ok') { if (/location|GPS/i.test($('dStatus').textContent)) status(''); return; }
+      status(state === 'denied' ? msg + ' Or turn on Test mode.' : msg);
+    }, { timeout: 15000 });
   }
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => drive && (drive.lock = l)).catch(() => {});
   drive.timer = setInterval(tick, 100);
@@ -266,7 +266,7 @@ function stopDrive() {
   const d = drive;
   drive = null;
   clearInterval(d.timer);
-  if (d.watch != null) navigator.geolocation.clearWatch(d.watch);
+  d.watch?.stop?.();
   if (d.lock) d.lock.release().catch(() => {});
   d.eng.master.gain.setTargetAtTime(0, c.currentTime, 0.2);
   d.eng.stop(c.currentTime + 1.5);

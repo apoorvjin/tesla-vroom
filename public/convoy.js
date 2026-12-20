@@ -2,6 +2,8 @@
 // how far they are from the leader (the car that has been in the room longest), and who has stopped.
 // Locations go out over the room connection only; they are never stored.
 
+import { watchLocation, permissionState } from './geo.js';
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SEND_EVERY = 3000;   // ms between location updates while moving
@@ -30,14 +32,14 @@ function distM(a, b) {
 // ---------- sharing my location ----------
 function startSharing() {
   if (watch != null) return;
-  if (!navigator.geolocation) { note('This browser cannot read location.'); return; }
   note('Finding your location…');
-  watch = navigator.geolocation.watchPosition(onFix, (e) => {
-    note(e.code === 1 ? 'Location access was blocked. Allow location for this site in the browser settings.' : 'Waiting for GPS…');
-  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  watch = watchLocation(onFix, (msg, state) => {
+    note(msg);
+    if (state === 'denied' || state === 'none') { $('shareLoc').checked = false; stopSharing(false); note(msg); }
+  });
 }
 function stopSharing(tell = true) {
-  if (watch != null) navigator.geolocation.clearWatch(watch);
+  watch?.stop();
   watch = null;
   lastSent = null;
   cars.delete(api.me.id);
@@ -188,7 +190,14 @@ export function initConvoy(roomApi) {
     render();
   });
   share.addEventListener('change', () => localStorage.setItem('vroom:shareLoc', share.checked ? '1' : '0'));
-  if (localStorage.getItem('vroom:shareLoc') === '1') { share.checked = true; startSharing(); }
+  // Turn sharing back on after a reload only if location is already allowed; some browsers
+  // refuse to ask without a tap.
+  if (localStorage.getItem('vroom:shareLoc') === '1') {
+    permissionState().then((st) => {
+      if (st === 'granted') { share.checked = true; startSharing(); }
+      else note('Tap Share my location to show your car.');
+    });
+  }
   $('fitAll').addEventListener('click', fitAll);
   setInterval(render, 10000);
   render();
