@@ -33,9 +33,9 @@ function distM(a, b) {
 function startSharing() {
   if (watch != null) return;
   note('Finding your location…');
-  watch = watchLocation(onFix, (msg, state) => {
-    note(msg);
-    if (state === 'denied' || state === 'none') { $('shareLoc').checked = false; stopSharing(false); note(msg); }
+  watch = watchLocation(onFix, (msg, state, detail) => {
+    note(msg, detail);
+    $('locRetry').hidden = !(state === 'retry' || state === 'denied');
   });
 }
 function stopSharing(tell = true) {
@@ -72,7 +72,7 @@ function sendLoc(fix) {
   if (!api.room()) return;
   api.send({ kind: 'loc', acc: Math.round(fix.acc), lat: +fix.lat.toFixed(6), lon: +fix.lon.toFixed(6), spd: fix.spd == null ? null : +fix.spd.toFixed(1), hdg: fix.hdg == null ? null : Math.round(fix.hdg) });
 }
-function note(t) { $('mapNote').textContent = t; }
+function note(t, detail = '') { $('mapNote').textContent = t; $('mapDetail').textContent = detail; if (!t) $('locRetry').hidden = true; }
 
 // ---------- map ----------
 function loadLeaflet() {
@@ -199,6 +199,11 @@ export function initConvoy(roomApi) {
     });
   }
   $('fitAll').addEventListener('click', fitAll);
+  $('locRetry').addEventListener('click', () => {
+    share.checked = true;
+    localStorage.setItem('vroom:shareLoc', '1');
+    if (watch) watch.retry(); else startSharing();
+  });
   setInterval(render, 10000);
   render();
 }

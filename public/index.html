@@ -56,6 +56,7 @@
           <div class="card side">
             <button id="driveBtn" class="btn primary huge">Start Drive Sync</button>
             <p id="dStatus" class="muted status"></p>
+            <button id="driveRetry" class="btn primary" hidden>Try again</button>
             <p class="muted small">Faster means louder and higher revs; easing off makes it quieter. Allow location access when asked.</p>
             <div class="test">
               <label class="tog"><input type="checkbox" id="simOn" /> Test mode (no GPS)</label>
@@ -100,11 +101,15 @@
             <button id="fitAll" class="btn">Show all cars</button>
           </div>
         </div>
+        <div class="locbar">
+          <p id="mapNote" class="status locnote"></p>
+          <button id="locRetry" class="btn primary" hidden>Try again</button>
+          <p id="mapDetail" class="muted small status"></p>
+        </div>
         <div class="mapgrid">
           <div class="card mapcard"><div id="map" class="map"></div></div>
           <div class="card carscard">
             <h3>Cars</h3>
-            <p id="mapNote" class="muted status"></p>
             <div id="cars" class="cars"></div>
             <p id="mapHint" class="muted"></p>
           </div>

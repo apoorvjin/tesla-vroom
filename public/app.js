@@ -250,9 +250,10 @@ async function startDrive() {
     status('This browser cannot read location. Turn on Test mode to try it out.');
   } else {
     status('Waiting for GPS…');
-    drive.watch = watchLocation(onFix, (msg, state) => {
+    drive.watch = watchLocation(onFix, (msg, state, detail) => {
+      $('driveRetry').hidden = !(state === 'retry' || state === 'denied');
       if (state === 'ok') { if (/location|GPS/i.test($('dStatus').textContent)) status(''); return; }
-      status(state === 'denied' ? msg + ' Or turn on Test mode.' : msg);
+      status(msg + (detail ? ` (${detail})` : ''));
     }, { timeout: 15000 });
   }
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => drive && (drive.lock = l)).catch(() => {});
@@ -267,6 +268,7 @@ function stopDrive() {
   drive = null;
   clearInterval(d.timer);
   d.watch?.stop?.();
+  $('driveRetry').hidden = true;
   if (d.lock) d.lock.release().catch(() => {});
   d.eng.master.gain.setTargetAtTime(0, c.currentTime, 0.2);
   d.eng.stop(c.currentTime + 1.5);
@@ -278,6 +280,7 @@ function stopDrive() {
   status('');
 }
 driveBtn.addEventListener('click', () => (drive ? stopDrive() : startDrive()));
+$('driveRetry').addEventListener('click', () => drive?.watch?.retry?.());
 
 function onFix(p) {
   if (!drive) return;

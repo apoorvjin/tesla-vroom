@@ -277,3 +277,7 @@ h3 { margin: 0 0 4px; font-size: 22px; }
   .mapview .map { min-height: 52vh; }
 }
 .tog input { flex: none; }
+.locnote { color: var(--text); font-weight: 600; }
+.locbar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.locbar:not(:has(:not(:empty):not([hidden]))) { display: none; }
+.locbar p { margin: 0; }
