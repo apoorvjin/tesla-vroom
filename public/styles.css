@@ -35,8 +35,9 @@ svg { display: block; }
 .ri.on { background: var(--soft); color: var(--accent); }
 .ri .dot { position: absolute; top: 14px; left: 24px; width: 12px; height: 12px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px var(--panel); }
 .ri .count { position: absolute; top: 10px; right: 16px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #ef4444; color: #fff; font-size: 14px; line-height: 24px; text-align: center; }
-.ri.theme { margin-top: auto; min-height: 72px; font-size: 14px; }
-.ri.theme svg { width: 26px; height: 26px; }
+.ri.help { margin-top: auto; }
+.ri.help, .ri.theme { min-height: 68px; font-size: 14px; }
+.ri.help svg, .ri.theme svg { width: 26px; height: 26px; }
 .ptt.mini { width: 88px; height: 88px; border-radius: 50%; margin: 8px 0 0; padding: 0; font-size: 15px; gap: 2px; box-shadow: 0 0 0 5px var(--soft); }
 .ptt.mini svg { width: 30px; height: 30px; }
 
@@ -166,7 +167,7 @@ h3 { margin: 0 0 4px; font-size: 22px; }
 @media (max-width: 700px) {
   body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
   .rail { order: 2; height: auto; flex-direction: row; justify-content: space-around; padding: 6px; border-right: 0; border-top: 1px solid var(--line); overflow: visible; }
-  .logo, .ri.theme { display: none; }
+  .logo, .ri.theme, .ri.help { display: none; }
   .ri { width: auto; flex: 1; min-height: 64px; font-size: 13px; }
   .ptt.mini { width: 64px; height: 64px; margin: 0; }
   .shell { height: 100%; min-height: 0; }
@@ -175,3 +176,71 @@ h3 { margin: 0 0 4px; font-size: 22px; }
   input[type=range] { width: 140px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- lobby recents ---------- */
+.recent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recent:empty { display: none; }
+.chip { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; letter-spacing: 1px; }
+
+/* ---------- horn and live voice ---------- */
+.hornbtn { display: inline-flex; align-items: center; gap: 10px; border-radius: 999px; }
+.hornbtn svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.live { color: var(--good); font-weight: 600; }
+.live:empty, #pttNote:empty { display: none; }
+.talk .ptt { margin: 22px 0 10px; }
+
+/* ---------- convoy map ---------- */
+.mapcard { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+.map { flex: 1; min-height: 300px; border-radius: 18px; overflow: hidden; background: var(--panel2); z-index: 0; }
+.maphead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 0 6px; }
+.maphead b { font-size: 20px; }
+.maphead b:empty { display: none; }
+.maphead .btn { margin-left: auto; min-height: 48px; }
+.cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.car { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--panel2); font-size: 17px; }
+.car.off { opacity: .6; }
+.car .a { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; font-weight: 800; background: var(--c); }
+.car .muted { font-size: 15px; }
+.tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 13px; font-weight: 700; }
+.pinwrap { background: none; border: 0; }
+.pin { position: relative; width: 44px; height: 44px; }
+.pin b { position: absolute; inset: 0; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center; font: 800 18px/1 system-ui, sans-serif; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.pin.me b { box-shadow: 0 0 0 6px rgba(59,91,253,.3), 0 2px 8px rgba(0,0,0,.35); }
+.pin.stale b { filter: grayscale(1); opacity: .6; }
+.pin i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -36px 0 0 -9px; border: 9px solid transparent; border-bottom: 14px solid var(--c); transform-origin: 9px 36px; }
+.pin span { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 8px; background: rgba(17,24,39,.82); color: #fff; font: 600 13px/1.4 system-ui, sans-serif; }
+.leaflet-container { font: 14px system-ui, sans-serif; }
+.leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; font-size: 22px !important; }
+
+/* ---------- invite sheet ---------- */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); display: grid; place-items: center; padding: 16px; }
+.sheet { width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: var(--panel); border-radius: 28px; padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.sheet p { margin: 0; }
+.qr { width: min(280px, 70vw); margin: 4px auto; border-radius: 16px; overflow: hidden; }
+.qr svg { width: 100%; height: auto; }
+.invcode { font-size: 40px; font-weight: 800; letter-spacing: 3px; }
+#inviteLink { word-break: break-all; user-select: text; }
+.trow { display: flex; gap: 10px; justify-content: center; align-items: center; }
+
+/* ---------- tour ---------- */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour .spot { position: fixed; border-radius: 22px; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); transition: all .25s ease; pointer-events: none; }
+.tour .tcard { position: fixed; background: var(--panel); color: var(--text); border-radius: 24px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.35); transition: top .25s, left .25s; }
+.tour .tcard h3 { font-size: 26px; margin: 4px 0 6px; }
+.tour .tcard p { margin: 0 0 16px; font-size: 18px; }
+.tour .step { font-size: 14px; font-weight: 600; }
+.tour .trow { justify-content: flex-start; }
+.tour .trow span { flex: 1; }
+
+/* compact talk panel so everything fits on a car screen */
+.talk { gap: 10px; padding: 20px; }
+.talk .ptt { width: 180px; height: 180px; margin: 16px 0 8px; font-size: 20px; }
+.talk .ptt svg { width: 42px; height: 42px; }
+.hornbtn { min-height: 52px; }
+.opts { padding-top: 8px; font-size: 16px; }
+.opts .tog { min-height: 42px; gap: 10px; }
+.opts .tog input { width: 24px; height: 24px; }
+.sharebox { font-weight: 600; }
+.map { min-height: 260px; }
+.mapcard { overflow: hidden; }
+.cars { max-height: 150px; overflow-y: auto; }

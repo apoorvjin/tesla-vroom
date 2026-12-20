@@ -1,9 +1,11 @@
 import { SOUNDS, buildEngine, loadEngines, enginesReady } from './sounds.js';
 import { initRooms } from './rooms.js';
+import { initTour } from './tour.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  spark: '<path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19"/>',
 };
 const svg = (paths) => `<svg viewBox="0 0 24 24">${paths}</svg>`;
 
@@ -80,7 +82,7 @@ function renderGrid() {
     el.setAttribute('role', 'button');
     el.innerHTML = `
       <div class="badge">Drive engine</div>
-      <div class="ico">${svg(s.id === 'hyper' ? ICONS.bolt : ICONS.engine)}</div>
+      <div class="ico">${svg(s.id === 'hyper' ? ICONS.bolt : s.id === 'scifi' ? ICONS.spark : ICONS.engine)}</div>
       <div><div class="name">${s.name}</div><div class="meta">${s.dur.toFixed(1)} s</div></div>
       <div class="prog"></div>`;
     el.addEventListener('click', (e) => {
@@ -394,3 +396,4 @@ renderGrid();
 showEngine();
 initRooms();
 show(new URLSearchParams(location.search).get('room') ? 'rooms' : localStorage.getItem('vroom:view'));
+initTour(show);

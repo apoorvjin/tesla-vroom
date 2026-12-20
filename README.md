@@ -2,14 +2,19 @@
 
 A touch-friendly engine-sound site for a car's touchscreen browser.
 
-- **9 engine sounds**: V8, V8 cold start, V12, turbo, rally, sport bike, diesel, idle and electric. They are generated live by an engine model (`public/engine-worklet.js`): each cylinder fires into a resonating exhaust pipe in a real firing order, with per-combustion variation, intake roar, turbo spool and blow-off, diesel knock and overrun crackle. There are no audio files to host or license.
+- **15 engine sounds**: V8, V8 cold start, V12, turbo, rally, sport bike, diesel, flat-plane V8, V10, inline-6, rotary, two-stroke, sci-fi, idle and electric. They are generated live by an engine model (`public/engine-worklet.js`): each cylinder fires into a resonating exhaust pipe in a real firing order, with per-combustion variation, intake roar, turbo spool and blow-off, diesel knock and overrun crackle. There are no audio files to host or license.
 - **Rev Pad**: works like a pedal. Touch low on the dial for a light blip, slide up to floor it, hold it flat out to bounce off the rev limiter, and let go to lift off. Tapping any sound tile also makes that engine the one the Rev Pad and Drive Sync use.
 - **Drive Sync**: the engine sound follows the car's real speed from the browser's GPS. It gets louder and revs higher as you accelerate, shifts through 6 fake gears, and quiets down when you coast or brake. **Test mode** has a speed slider so you can try it while parked.
 - **Loop**, **volume** and **Stop all** controls.
 
-- **Car-to-Car Rooms**: create a room with a 6-character code (or invite link), see who's in, tap quick bubbles, type messages when stopped, and hold to talk (short voice clips, walkie-talkie style). Incoming messages can be read aloud, and engine sounds dip while someone talks.
+- **Car-to-Car Rooms**: create a room with a 6-character code, then invite others with a QR code or link. See who's in, tap quick bubbles, type messages when stopped, honk the horn on everyone's car, and hold to talk. Incoming messages can be read aloud, and engine sounds dip while someone talks.
+  - **Convoy map**: cars that turn on *Share my location* appear on a live map with speed, distance and a "Stopped" tag; the car that has been in the room longest is the leader.
+  - **Live voice**: an instant walkie-talkie over direct links between cars (WebRTC). Voice clips still go out too, so nobody misses a message.
+  - **Saved messages**: typed messages and bubbles are kept for 24 hours (optional, see below), so late joiners see the chat.
+  - **Phone companion**: scan the QR code with a phone to join from it, useful if the car's microphone doesn't work.
+- **Light and dark themes** (automatic by time of day) and a **first-visit tour** (replay with the Tour button).
 
-It is a static site with no build step and no dependencies. Everything is in `public/`.
+It is a static site with no build step. Everything is in `public/`.
 
 ## Run locally
 
@@ -42,12 +47,22 @@ Add an entry to `SOUNDS` in `public/sounds.js`:
 
 ## Set up Car-to-Car Rooms (one time)
 
-Rooms relay messages through [Supabase](https://supabase.com) Realtime (free plan). No database tables or server code are needed.
+Rooms relay messages through [Supabase](https://supabase.com) Realtime (free plan). No server code is needed.
 
 1. Create a free Supabase account and a new project.
 2. In the project, open **Project Settings → API** (or **Data API**) and copy the **Project URL** and the **anon public** key.
 3. Put them in `public/config.js` and deploy. Both values are public by design.
 
-Nothing is stored: a room exists while cars are in it. Voice clips are capped at 15 seconds. To test rooms locally without Supabase, open two tabs with `?transport=local`.
+4. Optional, for saved messages: open **SQL Editor → New query**, paste `supabase/setup.sql` and click **Run**. Without it rooms still work; messages just aren't kept.
 
-The realtime client in `public/vendor/realtime.js` is `@supabase/realtime-js` (MIT license), bundled with esbuild.
+Saved messages last 24 hours and can only be read by someone who knows the room code. Voice clips, locations and horns are never stored. Voice clips are capped at 15 seconds. To test rooms locally without Supabase, open two tabs with `?transport=local`.
+
+### Live voice on mobile networks
+
+Live voice connects cars directly using free STUN servers. Some mobile networks block direct links; then cars fall back to voice clips automatically. To make live voice work everywhere, add a TURN relay server to `ICE_SERVERS` in `public/config.js`.
+
+## Third-party code (all MIT or BSD-2)
+
+- `public/vendor/realtime.js`: `@supabase/realtime-js` (MIT), bundled with esbuild.
+- `public/vendor/leaflet/`: Leaflet 1.9.4 (BSD-2-Clause). Map tiles © OpenStreetMap contributors, © CARTO.
+- `public/vendor/qrcode.js`: qrcode-generator 1.4.4 by Kazuhiko Arase (MIT).

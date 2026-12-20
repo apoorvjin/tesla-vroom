@@ -1,9 +1,14 @@
 // Car-to-car rooms: a group shares a room code; members see who's in, send quick bubbles or
 // typed messages, and talk push-to-talk (short voice clips, played walkie-talkie style).
-// Messages relay through Supabase Realtime (broadcast + presence). Nothing is stored: a room
-// exists while people are in it, and a newcomer gets recent text from members already there.
+// Messages relay through Supabase Realtime (broadcast + presence). Typed messages and bubbles
+// can also be kept for 24 hours (history.js); without that, a newcomer gets recent text from
+// members already there. Extras: convoy map (convoy.js), live voice (live.js), QR invites (invite.js).
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { loadHistory, saveMessage } from './history.js';
+import { initConvoy, showMap } from './convoy.js';
+import { initLive, setTalking, liveOn, heardLive } from './live.js';
+import { initInvite, openInvite } from './invite.js';
 
 const BUBBLES = [
   'Hi everyone', 'On my way', 'Follow me', 'Pull over at next stop', 'Need to charge', 'Coffee break?',
@@ -12,6 +17,7 @@ const BUBBLES = [
 const MAX_TEXT = 200;
 const MAX_VOICE_S = 15;
 const MAX_AUDIO_B64 = 220000; // ~160 KB of audio
+const HORN_GAP = 2500;        // ms between horns from one car
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I lookalikes
 
 const $ = (id) => document.getElementById(id);
@@ -117,7 +123,32 @@ function valid(m) {
       return str(m.text, MAX_TEXT) ? { ...base, kind: m.kind, text: m.text } : null;
     case 'voice':
       if (!str(m.audio, MAX_AUDIO_B64) || !str(m.mime, 60) || !/^audio\//.test(m.mime)) return null;
-      return { ...base, kind: 'voice', audio: m.audio, mime: m.mime, dur: Math.min(MAX_VOICE_S + 1, Math.max(0, Number(m.dur) || 0)) };
+      return { ...base, kind: 'voice', audio: m.audio, mime: m.mime, dur: Math.min(MAX_VOICE_S + 1, Math.max(0, Number(m.dur) || 0)), live: m.live === true };
+    case 'horn':
+    case 'locoff':
+      return { ...base, kind: m.kind };
+    case 'loc': {
+      const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+      if (!num(m.lat, -90, 90) || !num(m.lon, -180, 180)) return null;
+      return { ...base, kind: 'loc', lat: m.lat, lon: m.lon, spd: num(m.spd, 0, 150) ? m.spd : null, hdg: num(m.hdg, 0, 360) ? m.hdg : null };
+    }
+    case 'live':
+    case 'talk':
+      return { ...base, kind: m.kind, on: m.on === true, re: m.re === true };
+    case 'rtc': {
+      if (!str(m.to, 64)) return null;
+      const out = { ...base, kind: 'rtc', to: m.to };
+      if (m.sdp) {
+        if (!m.sdp || !['offer', 'answer'].includes(m.sdp.type) || !str(m.sdp.sdp, 30000)) return null;
+        out.sdp = { type: m.sdp.type, sdp: m.sdp.sdp };
+      }
+      if (m.cands) {
+        if (!Array.isArray(m.cands)) return null;
+        out.cands = m.cands.slice(0, 20).filter((c) => c && str(c.candidate, 1000) || (c && c.candidate === ''))
+          .map((c) => ({ candidate: c.candidate, sdpMid: typeof c.sdpMid === 'string' ? c.sdpMid.slice(0, 64) : null, sdpMLineIndex: Number.isInteger(c.sdpMLineIndex) ? c.sdpMLineIndex : null }));
+      }
+      return out;
+    }
     case 'hello':
       return { ...base, kind: 'hello' };
     case 'history':
@@ -143,6 +174,21 @@ const useLocal = params.get('transport') === 'local';
 const configured = useLocal || (SUPABASE_URL && SUPABASE_ANON_KEY);
 
 function status(msg) { $('roomStatus').textContent = msg; }
+
+// Hooks for the add-on modules.
+const handlers = {};
+const memberHooks = [], roomHooks = [];
+const api = {
+  me,
+  room: () => room,
+  members: () => members.map((p) => ({ ...p, color: colorFor(p.id) })),
+  send: (partial) => send(partial),
+  on: (kind, fn) => (handlers[kind] ||= []).push(fn),
+  onMembers: (fn) => memberHooks.push(fn),
+  onRoom: (fn) => roomHooks.push(fn),
+  getMic: () => getMic(),
+};
+const fire = (list, ...a) => list.forEach((fn) => { try { fn(...a); } catch (e) { console.error(e); } });
 const mid = () => me.id.slice(0, 8) + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 
 async function join(code) {
@@ -173,7 +219,21 @@ async function join(code) {
   updateTyping();
   send({ kind: 'hello' });
   system(`You joined room ${showCode(code)}. Share the code so others can join.`);
+  remember(code);
   roomEvent();
+  fire(roomHooks, code);
+  const saved = await loadHistory(code);
+  if (room === code && saved.length) saved.map(valid).filter(Boolean).forEach((m) => add(m, { quiet: true }));
+}
+// Recently used rooms, for one-tap rejoin from the lobby.
+function recentRooms() { try { return JSON.parse(localStorage.getItem('vroom:recent') || '[]').filter((c) => /^[A-Z0-9]{6}$/.test(c)); } catch { return []; } }
+function remember(code) {
+  localStorage.setItem('vroom:recent', JSON.stringify([code, ...recentRooms().filter((c) => c !== code)].slice(0, 4)));
+  renderRecent();
+}
+function renderRecent() {
+  const list = recentRooms();
+  $('recent').innerHTML = list.length ? '<span class="muted">Recent:</span>' + list.map((c) => `<button class="chip" data-code="${c}">${showCode(c)}</button>`).join('') : '';
 }
 function roomEvent() { window.dispatchEvent(new CustomEvent('vroom-room', { detail: room })); }
 
@@ -190,6 +250,7 @@ async function leave() {
   history.replaceState(null, '', location.pathname + (useLocal ? '?transport=local' : ''));
   speechSynthesis?.cancel?.();
   roomEvent();
+  fire(roomHooks, null);
 }
 
 function send(partial) {
@@ -202,6 +263,9 @@ function send(partial) {
 function receive(raw) {
   const m = valid(raw);
   if (!m || m.from === me.id) return;
+  if (handlers[m.kind]) fire(handlers[m.kind], m);
+  if (['loc', 'locoff', 'live', 'talk', 'rtc'].includes(m.kind)) return;
+  if (m.kind === 'horn') return gotHorn(m);
   if (m.kind === 'hello') return answerHello(m);
   if (m.kind === 'history') {
     historyAnswered.add(m.to);
@@ -235,7 +299,7 @@ function add(m, { quiet = false } = {}) {
   if (quiet || m.from === me.id) return;
   window.dispatchEvent(new Event('vroom-msg'));
   chirp();
-  if (m.kind === 'voice') { if ($('autoPlay').checked) queueVoice(m); }
+  if (m.kind === 'voice') { if ($('autoPlay').checked && !(m.live && heardLive(m.from))) queueVoice(m); }
   else if ($('readAloud').checked) speak(`${m.name} says: ${m.text}`);
 }
 function system(text) {
@@ -255,6 +319,7 @@ function setMembers(list) {
   $('members').innerHTML = members.map((p) =>
     `<span class="av" style="--c:${colorFor(p.id)}" title="${esc(p.name)}${p.id === me.id ? ' (you)' : ''}">${esc(initial(p.name))}</span>`).join('');
   $('memberCount').textContent = members.length === 1 ? 'just you so far' : `${members.length} cars`;
+  fire(memberHooks, api.members());
 }
 
 // ---------- rendering ----------
@@ -300,6 +365,45 @@ function chirp() {
     });
   } catch {}
 }
+// Horn: a two-tone car horn, played on every car in the room.
+function horn() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime;
+    const out = actx.createGain();
+    const lp = actx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2600;
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+    out.gain.setValueAtTime(0.22, t + 0.5);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    lp.connect(out).connect(actx.destination);
+    [[415, 'square'], [520, 'square'], [415 * 2, 'sawtooth']].forEach(([f, type], i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.value = i === 2 ? 0.08 : 0.25;
+      o.connect(g).connect(lp);
+      o.start(t); o.stop(t + 0.65);
+    });
+  } catch {}
+}
+const lastHorn = new Map();
+function gotHorn(m) {
+  if (Date.now() - (lastHorn.get(m.from) || 0) < HORN_GAP) return;
+  lastHorn.set(m.from, Date.now());
+  horn();
+  system(`${m.name} honked`);
+}
+let myHornAt = 0;
+function honk() {
+  if (!room || Date.now() - myHornAt < HORN_GAP) return;
+  myHornAt = Date.now();
+  send({ kind: 'horn' });
+  horn();
+  system('You honked');
+}
+
 const voiceQueue = [];
 let playing = null;
 function queueVoice(m) { voiceQueue.push(m); if (!playing) playNext(); }
@@ -348,6 +452,7 @@ async function startRecording() {
   recStart = performance.now();
   pttEls().forEach((b) => b.classList.add('rec'));
   duck(true);
+  setTalking(true);
   recTimer = setInterval(() => {
     const s = (performance.now() - recStart) / 1000;
     $('ptt').querySelector('span').textContent = `Recording ${s.toFixed(0)} s · let go to send`;
@@ -365,6 +470,7 @@ function stopRecording(cancel = false) {
 async function finishRecording() {
   const r = rec;
   rec = null;
+  setTalking(false);
   pttEls().forEach((b) => b.classList.remove('rec'));
   $('ptt').querySelector('span').textContent = 'Hold to talk';
   $('pttRail').querySelector('span').textContent = 'Talk';
@@ -378,7 +484,7 @@ async function finishRecording() {
     fr.readAsDataURL(blob);
   });
   if (b64.length > MAX_AUDIO_B64) { $('pttNote').textContent = 'That clip was too long to send.'; return; }
-  const m = send({ kind: 'voice', audio: b64, mime: blob.type.split(';')[0] || 'audio/webm', dur: Math.round(dur * 10) / 10 });
+  const m = send({ kind: 'voice', live: liveOn(), audio: b64, mime: blob.type.split(';')[0] || 'audio/webm', dur: Math.round(dur * 10) / 10 });
   if (m) add(valid(m), { quiet: true });
   $('pttNote').textContent = '';
 }
@@ -414,25 +520,33 @@ export function initRooms() {
     e.target.value = c.length > 3 ? showCode(c) : c;
   });
   $('leaveRoom').addEventListener('click', leave);
-  $('copyLink').addEventListener('click', async () => {
-    const link = location.origin + location.pathname + '?room=' + room;
-    try { await navigator.clipboard.writeText(link); $('copyLink').textContent = 'Link copied'; }
-    catch { prompt('Share this link:', link); }
-    setTimeout(() => ($('copyLink').textContent = 'Copy invite link'), 2000);
-  });
+  $('copyLink').addEventListener('click', () => openInvite(showCode(room), location.origin + location.pathname + '?room=' + room));
+  $('horn').addEventListener('click', honk);
+  $('recent').addEventListener('click', (e) => { const b = e.target.closest('[data-code]'); if (b) join(b.dataset.code); });
+  document.querySelectorAll('#roomTabs button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('#roomTabs button').forEach((x) => x.classList.toggle('on', x === b));
+    const mapOn = b.dataset.tab === 'map';
+    $('feedCard').hidden = mapOn;
+    $('mapCard').hidden = !mapOn;
+    if (mapOn) showMap();
+  }));
+  renderRecent();
+  initInvite();
+  initConvoy(api);
+  initLive(api);
   $('bubbles').innerHTML = BUBBLES.map((b) => `<button class="bubble">${esc(b)}</button>`).join('');
   $('bubbles').addEventListener('click', (e) => {
     const b = e.target.closest('.bubble');
     if (!b) return;
     const m = send({ kind: 'bubble', text: b.textContent });
-    if (m) add(valid(m), { quiet: true });
+    if (m) { add(valid(m), { quiet: true }); saveMessage(room, m); }
   });
   $('textForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const text = $('textMsg').value.trim().slice(0, MAX_TEXT);
     if (!text || moving) return;
     const m = send({ kind: 'text', text });
-    if (m) add(valid(m), { quiet: true });
+    if (m) { add(valid(m), { quiet: true }); saveMessage(room, m); }
     $('textMsg').value = '';
   });
   $('feed').addEventListener('click', (e) => {

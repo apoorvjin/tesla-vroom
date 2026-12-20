@@ -46,6 +46,40 @@ export const ENGINES = {
     intake: 0.15, intakeHz: 350, mech: 0.1, knock: 0.22, bright: 1700, gain: 1.9,
     turbo: 0.7, bov: 0.15, eq: [[60, 5, 1], [140, 3, 1.2], [3800, 3, 1.5]],
   },
+  flatv8: { // flat-plane V8: even firing per bank, a hard, high-revving scream instead of a burble
+    cyl: 8, banks: [0, 1, 0, 1, 0, 1, 0, 1], pipes: [1.3, 1.32],
+    headers: [0, 0.0001, 0.0002, 0.0001, 0, 0.0002, 0.0001, 0],
+    bankDelay: [0, 0.0006], bankGain: [1, 0.92], cylVar: 0.07,
+    idle: 1000, redline: 9000, pulseDeg: 50, jitter: 0.14, lope: 0.015, crackle: 0.8,
+    intake: 0.32, intakeHz: 750, mech: 0.05, bright: 4600, gain: 1.6,
+    eq: [[140, 3, 1], [700, 3, 1.3], [2400, 3, 1.2]],
+  },
+  v10: { // naturally aspirated V10: shrill, racing-car howl at the top
+    cyl: 10, banks: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1], pipes: [1.2, 1.25],
+    headers: [0, 0.0001, 0.0002, 0, 0.0001, 0.0002, 0, 0.0001, 0.0002, 0],
+    bankDelay: [0, 0.0005], bankGain: [1, 0.94], cylVar: 0.06,
+    idle: 1100, redline: 9600, pulseDeg: 44, jitter: 0.12, lope: 0.012, crackle: 0.55,
+    intake: 0.38, intakeHz: 850, mech: 0.05, bright: 6000, gain: 1.5,
+    eq: [[160, 2, 1], [1100, 4, 1.4], [3200, 2, 1.2]],
+  },
+  i6: { // naturally aspirated inline-6: perfectly balanced, silky and smooth
+    cyl: 6, banks: [0, 0, 0, 0, 0, 0], pipes: [2.3], headers: [0, 0.0001, 0.0002, 0.0001, 0, 0.0002],
+    cylVar: 0.05, idle: 750, redline: 7600, pulseDeg: 58, jitter: 0.1, lope: 0.01, crackle: 0.4,
+    intake: 0.3, intakeHz: 600, mech: 0.04, bright: 3600, gain: 1.6,
+    eq: [[100, 3, 1], [520, 3, 1.3], [2200, 2, 1.2]],
+  },
+  rotary: { // two-rotor rotary: short, sharp exhaust pulses; the "brap" at idle, a buzz at the top
+    cyl: 4, fireAngles: [0, 180, 360, 540], banks: [0, 0, 0, 0], pipes: [1.7], headers: [0, 0.0006, 0, 0.0006],
+    cylVar: 0.2, idle: 950, redline: 9000, pulseDeg: 38, jitter: 0.4, lope: 0.06, crackle: 1,
+    intake: 0.3, intakeHz: 650, mech: 0.02, bright: 3400, gain: 1.9,
+    eq: [[90, 4, 1], [420, 4, 1.4], [2800, 2, 1.2]],
+  },
+  twostroke: { // single-cylinder two-stroke: fires every turn, ring-ding-ding and a rasping top end
+    cyl: 2, fireAngles: [0, 360], banks: [0, 0], pipes: [1.05], headers: [0, 0],
+    cylVar: 0.05, idle: 1600, redline: 11500, pulseDeg: 90, jitter: 0.35, lope: 0.08, crackle: 0.3,
+    intake: 0.5, intakeHz: 1100, mech: 0.12, bright: 4200, gain: 2.2,
+    eq: [[250, 4, 1.2], [1500, 5, 1.6], [4200, 2, 1]],
+  },
 };
 
 // ---------- small Web Audio helpers ----------
@@ -145,6 +179,7 @@ export async function enginesReady(ctx) {
 // "mult" is a simple rev scale the page uses: 1 = idle, about 4.4 = near the redline.
 export function buildEngine(ctx, out, type = 'v8') {
   if (type === 'ev') return evEngine(ctx, out);
+  if (type === 'scifi') return scifiEngine(ctx, out);
   const cfg = ENGINES[type] || ENGINES.v8;
   const toRpm = (m) => (m < 1 ? cfg.idle * Math.max(0, m) : Math.min(cfg.redline, cfg.idle + ((m - 1) / 3.4) * (cfg.redline * 0.92 - cfg.idle)));
   const master = gain(ctx, 0);
@@ -230,6 +265,53 @@ function evEngine(ctx, out) {
   };
 }
 
+// Sci-fi drive: detuned synth voices with a wobble that speeds up with revs, plus a sub hum.
+function scifiEngine(ctx, out) {
+  const cfg = { idle: 600, redline: 14000 };
+  const toRpm = (m) => (m < 1 ? cfg.idle * Math.max(0, m) : Math.min(cfg.redline, cfg.idle + ((m - 1) / 3.4) * (cfg.redline * 0.92 - cfg.idle)));
+  const hz = (r) => 55 + r * 0.045;
+  const master = gain(ctx, 0);
+  const load = gain(ctx, 0.35);
+  const lp = filt(ctx, 'lowpass', 900, 6);
+  const parts = [[1, 'sawtooth', 0.12, -9], [1, 'sawtooth', 0.12, 9], [2, 'square', 0.045, 0], [0.5, 'sine', 0.3, 0]].map(([k, type, v, det]) => {
+    const o = osc(ctx, type, hz(cfg.idle) * k);
+    o.detune.value = det;
+    const g = gain(ctx, v);
+    chain(o, g, lp);
+    return [o, k];
+  });
+  const lfo = osc(ctx, 'sine', 3);
+  const lfoAmt = gain(ctx, 220);
+  chain(lfo, lfoAmt, lp.frequency);
+  const shimmer = osc(ctx, 'sine', 2400);
+  const shG = gain(ctx, 0.0);
+  chain(shimmer, shG, master);
+  chain(lp, load, master, out);
+  const rev = ctx.createConvolver();
+  rev.buffer = impulse(ctx);
+  chain(master, rev, gain(ctx, 0.35), out);
+  const each = (fn) => parts.forEach(([o, k]) => fn(o.frequency, k));
+  const apply = (r, t, how, tc) => {
+    const f = (p, v) => (how === 'set' ? p.setValueAtTime(v, t) : how === 'ramp' ? p.linearRampToValueAtTime(v, t) : (p.cancelScheduledValues(t), p.setValueAtTime(p.value, t), p.setTargetAtTime(v, t, tc)));
+    each((p, k) => f(p, hz(r) * k));
+    f(lp.frequency, 500 + r * 0.35);
+    f(lfo.frequency, 2 + r / 900);
+    f(shimmer.frequency, 1800 + r * 0.4);
+    f(shG.gain, 0.01 * (r / cfg.redline));
+  };
+  return {
+    cfg, master, toRpm,
+    start(t) { parts.forEach(([o]) => o.start(t)); lfo.start(t); shimmer.start(t); },
+    stop(t) { parts.forEach(([o]) => o.stop(t)); lfo.stop(t); shimmer.stop(t); },
+    set(m, t) { apply(toRpm(m), t, 'set'); },
+    ramp(m, t) { apply(toRpm(m), t, 'ramp'); },
+    glide(m, t, tc) { apply(toRpm(m), t, 'glide', tc); },
+    throttle(v, t, tc = 0.05) { load.gain.cancelScheduledValues(t); load.gain.setTargetAtTime(0.2 + 0.8 * v, t, tc); },
+    throttleAt(v, t, tc = 0.05) { load.gain.setTargetAtTime(0.2 + 0.8 * v, t, tc); },
+    rpmAt() {}, rpmRamp() {}, ignition() {},
+  };
+}
+
 // Simple oscillator engine for browsers without AudioWorklet.
 function fallbackEngine(ctx, out, master, toRpm) {
   const o1 = osc(ctx, 'sawtooth', 40), o2 = osc(ctx, 'square', 20);
@@ -298,6 +380,30 @@ export const SOUNDS = [
   {
     id: 'diesel', name: 'Diesel Truck', engine: 'diesel', dur: 4.5,
     play: (c, o, t) => clip(c, o, t, 'diesel', [[0, 1], [0.7, 1], [2.2, 3.6], [2.6, 3.4], [3.3, 1.3], [4.5, 1]]),
+  },
+  {
+    id: 'flatv8', name: 'Flat-Plane V8', engine: 'flatv8', dur: 4.5,
+    play: (c, o, t) => clip(c, o, t, 'flatv8', [[0, 1], [0.5, 1], [1.4, 4.3], [1.52, 3.2], [2.3, 4.4], [2.42, 3.3], [3.2, 4.4], [3.7, 1.4], [4.5, 1]]),
+  },
+  {
+    id: 'v10', name: 'V10 Howl', engine: 'v10', dur: 4.5,
+    play: (c, o, t) => clip(c, o, t, 'v10', [[0, 1], [0.4, 1], [1.3, 4.4], [1.4, 3.3], [2.2, 4.45], [2.3, 3.4], [3.1, 4.45], [3.6, 1.5], [4.5, 1]]),
+  },
+  {
+    id: 'i6', name: 'Silky Inline-6', engine: 'i6', dur: 4.5,
+    play: (c, o, t) => clip(c, o, t, 'i6', [[0, 1], [0.6, 1], [1.9, 4.1], [2.05, 3], [2.9, 4.2], [3.5, 1.3], [4.5, 1]]),
+  },
+  {
+    id: 'rotary', name: 'Rotary Brap', engine: 'rotary', dur: 4.5,
+    play: (c, o, t) => clip(c, o, t, 'rotary', [[0, 1], [0.8, 1], [1.0, 2.6], [1.3, 1.1], [1.9, 1.1], [2.6, 4.4], [3.1, 1.6], [4.5, 1]]),
+  },
+  {
+    id: 'twostroke', name: 'Two-Stroke Dirt Bike', engine: 'twostroke', dur: 4,
+    play: (c, o, t) => clip(c, o, t, 'twostroke', [[0, 1], [0.4, 1], [0.6, 3.2], [0.9, 1.2], [1.3, 1.2], [2.3, 4.3], [2.45, 3.2], [3.2, 4.3], [3.6, 1.2], [4, 1]]),
+  },
+  {
+    id: 'scifi', name: 'Sci-Fi Drive', engine: 'scifi', dur: 4,
+    play: (c, o, t) => clip(c, o, t, 'scifi', [[0, 1], [0.4, 1], [2.2, 4.2], [2.8, 3.8], [3.6, 1.2], [4, 1]], 0.7),
   },
   {
     id: 'idle', name: 'Idle Rumble', engine: 'v8', dur: 5,

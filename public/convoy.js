@@ -1,0 +1,174 @@
+// Convoy map: cars in a room can share their location; everyone sees the group on a live map,
+// how far they are from the leader (the car that has been in the room longest), and who has stopped.
+// Locations go out over the room connection only; they are never stored.
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SEND_EVERY = 3000;   // ms between location updates while moving
+const KEEPALIVE = 15000;   // ms between updates while standing still
+const STALE = 60000;       // ms without an update before a car shows "no signal"
+
+let api = null;
+const cars = new Map();    // id -> { lat, lon, spd, hdg, at }
+let watch = null, lastSent = null, lastSentAt = 0;
+let map = null, tiles = null, markers = new Map(), follow = true, leafletP = null;
+
+const units = () => (localStorage.getItem('vroom:units') === 'mph' ? 'mph' : 'kmh');
+const fmtSpeed = (ms) => (units() === 'mph' ? Math.round(ms * 2.23694) + ' mph' : Math.round(ms * 3.6) + ' km/h');
+function fmtDist(m) {
+  if (units() === 'mph') { const mi = m / 1609.34; return mi < 0.2 ? Math.round(m * 3.28084 / 10) * 10 + ' ft' : mi.toFixed(mi < 10 ? 1 : 0) + ' mi'; }
+  return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km';
+}
+function distM(a, b) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// ---------- sharing my location ----------
+function startSharing() {
+  if (watch != null || !api.room()) return;
+  if (!navigator.geolocation) { note('This browser cannot read location.'); return; }
+  note('Finding your location…');
+  watch = navigator.geolocation.watchPosition(onFix, (e) => {
+    note(e.code === 1 ? 'Location access was blocked. Allow location for this site in the browser settings.' : 'Waiting for GPS…');
+  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+function stopSharing(tell = true) {
+  if (watch != null) navigator.geolocation.clearWatch(watch);
+  watch = null;
+  lastSent = null;
+  cars.delete(api.me.id);
+  if (tell && api.room()) api.send({ kind: 'locoff' });
+  note('');
+  render();
+}
+function onFix(p) {
+  const c = p.coords;
+  const fix = { lat: c.latitude, lon: c.longitude, spd: c.speed != null && c.speed >= 0 ? c.speed : null, hdg: c.heading != null && !isNaN(c.heading) ? c.heading : null, at: Date.now() };
+  // Without a speed reading, estimate it from the last fix.
+  const prev = cars.get(api.me.id);
+  if (fix.spd == null && prev) { const dt = (fix.at - prev.at) / 1000; if (dt > 0.5) fix.spd = distM(prev, fix) / dt; }
+  cars.set(api.me.id, fix);
+  note('');
+  const now = Date.now();
+  const moved = !lastSent || distM(lastSent, fix) > 20;
+  if ((moved && now - lastSentAt > SEND_EVERY) || now - lastSentAt > KEEPALIVE) sendLoc(fix);
+  render();
+}
+function sendLoc(fix) {
+  lastSent = fix; lastSentAt = Date.now();
+  api.send({ kind: 'loc', lat: +fix.lat.toFixed(6), lon: +fix.lon.toFixed(6), spd: fix.spd == null ? null : +fix.spd.toFixed(1), hdg: fix.hdg == null ? null : Math.round(fix.hdg) });
+}
+function note(t) { $('mapNote').textContent = t; }
+
+// ---------- map ----------
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletP) return leafletP;
+  leafletP = new Promise((res, rej) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = '/vendor/leaflet/leaflet.css';
+    document.head.appendChild(css);
+    const s = document.createElement('script');
+    s.src = '/vendor/leaflet/leaflet.js';
+    s.onload = res; s.onerror = () => { leafletP = null; rej(new Error('Map failed to load')); };
+    document.head.appendChild(s);
+  });
+  return leafletP;
+}
+function tileUrl() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return `https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`;
+}
+async function ensureMap() {
+  try { await loadLeaflet(); } catch { note('The map could not load. Check the internet connection.'); return; }
+  if (!map) {
+    map = L.map('map', { zoomControl: true, attributionControl: true }).setView([20, 0], 2);
+    tiles = L.tileLayer(tileUrl(), {
+      maxZoom: 19, subdomains: 'abcd',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    }).addTo(map);
+    map.on('dragstart zoomstart', (e) => { if (e.originalEvent || e.type === 'dragstart') follow = false; });
+    new MutationObserver(() => tiles.setUrl(tileUrl())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  map.invalidateSize();
+  render();
+}
+export function fitAll() {
+  follow = true;
+  render(true);
+}
+
+function leaderId() { return api.members()[0]?.id; }
+
+function render(forceFit = false) {
+  const members = api.members();
+  const ids = new Set(members.map((p) => p.id));
+  for (const id of cars.keys()) if (!ids.has(id) && id !== api.me.id) cars.delete(id);
+  const lead = leaderId();
+  const mine = cars.get(api.me.id);
+  const now = Date.now();
+
+  // Headline: where am I relative to the leader?
+  const leadCar = cars.get(lead);
+  let head = '';
+  if (!members.length) head = '';
+  else if (lead === api.me.id) head = members.length > 1 ? 'You are leading' : '';
+  else if (mine && leadCar) head = `You are ${fmtDist(distM(mine, leadCar))} from the leader`;
+  $('convoyHead').textContent = head;
+
+  // Car list.
+  $('cars').innerHTML = members.map((p) => {
+    const c = cars.get(p.id);
+    const you = p.id === api.me.id;
+    let stat = 'Not sharing location';
+    if (c) {
+      const stale = now - c.at > STALE;
+      stat = stale ? 'No signal' : c.spd != null && c.spd < 1.4 ? 'Stopped' : c.spd != null ? fmtSpeed(c.spd) : 'Moving';
+      if (!you && mine) stat += ' · ' + fmtDist(distM(mine, c)) + ' away';
+    }
+    return `<div class="car${c ? '' : ' off'}"><span class="a" style="--c:${p.color}">${esc((p.name || '?')[0].toUpperCase())}</span>
+      <div><b>${esc(you ? 'You' : p.name)}</b>${p.id === lead ? '<span class="tag">Leader</span>' : ''}<div class="muted">${esc(stat)}</div></div></div>`;
+  }).join('');
+
+  if (!map) return;
+  // Markers.
+  for (const [id, mk] of markers) if (!cars.has(id)) { mk.remove(); markers.delete(id); }
+  const pts = [];
+  for (const [id, c] of cars) {
+    const p = members.find((x) => x.id === id) || { name: 'You', color: api.me.color };
+    const stale = now - c.at > STALE;
+    const html = `<div class="pin${stale ? ' stale' : ''}${id === api.me.id ? ' me' : ''}" style="--c:${p.color}">${c.hdg != null && c.spd > 1.4 ? `<i style="transform:rotate(${c.hdg}deg)"></i>` : ''}<b>${esc((p.name || '?')[0].toUpperCase())}</b><span>${esc(id === api.me.id ? 'You' : p.name)}</span></div>`;
+    let mk = markers.get(id);
+    const icon = L.divIcon({ html, className: 'pinwrap', iconSize: [44, 44], iconAnchor: [22, 22] });
+    if (!mk) { mk = L.marker([c.lat, c.lon], { icon, keyboard: false }).addTo(map); markers.set(id, mk); }
+    else { mk.setLatLng([c.lat, c.lon]); mk.setIcon(icon); }
+    if (id === lead) mk.setZIndexOffset(1000);
+    pts.push([c.lat, c.lon]);
+  }
+  if ((follow || forceFit) && pts.length) {
+    if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), 15), { animate: true });
+    else map.fitBounds(pts, { padding: [60, 60], maxZoom: 16, animate: true });
+  }
+}
+
+// ---------- wiring ----------
+export function initConvoy(roomApi) {
+  api = roomApi;
+  const share = $('shareLoc');
+  share.addEventListener('change', () => (share.checked ? startSharing() : stopSharing()));
+  api.on('loc', (m) => { cars.set(m.from, { lat: m.lat, lon: m.lon, spd: m.spd, hdg: m.hdg, at: Date.now() }); render(); });
+  api.on('locoff', (m) => { cars.delete(m.from); render(); });
+  // A newcomer should see everyone straight away, not after the next update.
+  api.on('hello', () => { const c = cars.get(api.me.id); if (watch != null && c) setTimeout(() => sendLoc(c), 300 + Math.random() * 700); });
+  api.onMembers(() => render());
+  api.onRoom((code) => {
+    if (code) { follow = true; if (share.checked) startSharing(); }
+    else { stopSharing(false); cars.clear(); render(); }
+  });
+  $('fitAll').addEventListener('click', fitAll);
+  setInterval(() => { if (api.room()) render(); }, 10000);
+}
+export function showMap() { ensureMap(); }
