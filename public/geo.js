@@ -6,7 +6,7 @@
 
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const BLOCKED = IOS
-  ? 'Location is off for Safari. Open Settings → Privacy & Security → Location Services, make sure it is on, open Safari Websites and pick While Using the App. Then tap Try again.'
+  ? 'Your iPhone is blocking location for Safari. Open Settings → Privacy & Security → Location Services: turn it on, then tap Safari Websites and pick While Using the App (not Never). Also check Settings → Screen Time → Content & Privacy Restrictions → Location Services. Then come back and tap Try again.'
   : 'Location is blocked for this site. Allow it in the browser\'s site settings (the icon next to the address), then tap Try again.';
 const PAUSED = 'Location paused. Tap Try again.';
 
@@ -19,7 +19,7 @@ export async function permissionState() {
 export function watchLocation(onFix, onMsg, opts = {}) {
   if (!navigator.geolocation) { onMsg('This browser cannot read location.', 'none', ''); return { stop() {}, retry() {} }; }
   const o = { enableHighAccuracy: true, maximumAge: 0, timeout: opts.timeout || 20000 };
-  let id = null, lastFix = 0, stopped = false, timer = 0;
+  let id = null, lastFix = 0, stopped = false, timer = 0, tapped = false;
   const good = (p) => { lastFix = Date.now(); onMsg('', 'ok', ''); onFix(p); };
   const bad = async (e) => {
     if (stopped) return;
@@ -28,8 +28,9 @@ export function watchLocation(onFix, onMsg, opts = {}) {
     if (Date.now() - lastFix < 60000) return;
     if (e.code === 1) {
       clear();
-      const st = await permissionState();
-      onMsg(st === 'denied' ? BLOCKED : PAUSED, st === 'denied' ? 'denied' : 'retry', detail);
+      // Denied even though the request came from a tap: the phone's own settings block it.
+      const blocked = tapped || (await permissionState()) === 'denied';
+      onMsg(blocked ? BLOCKED : PAUSED, blocked ? 'denied' : 'retry', detail);
       return;
     }
     onMsg('Looking for GPS signal…', 'wait', detail);
@@ -43,6 +44,7 @@ export function watchLocation(onFix, onMsg, opts = {}) {
     // Call from a tap: ask once directly (Safari answers a tap), then keep watching.
     retry() {
       stopped = false;
+      tapped = true;
       clear();
       onMsg('Finding your location…', 'wait', '');
       navigator.geolocation.getCurrentPosition((p) => { good(p); start(); }, bad, o);
