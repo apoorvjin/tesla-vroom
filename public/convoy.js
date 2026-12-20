@@ -80,28 +80,17 @@ function loadLeaflet() {
   });
   return leafletP;
 }
-function tileUrl() {
-  const dark = document.documentElement.dataset.theme === 'dark';
-  return `https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`;
-}
+// Map images: OpenStreetMap's standard map (free, no key; credit shown on the map).
+// Dark mode darkens it with a CSS filter on the tile layer.
 async function ensureMap() {
   try { await loadLeaflet(); } catch { note('The map could not load. Check the internet connection.'); return; }
   if (!map) {
     map = L.map('map', { zoomControl: true, attributionControl: true }).setView([20, 0], 2);
-    tiles = L.tileLayer(tileUrl(), {
-      maxZoom: 19, subdomains: 'abcd',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
-    // If the styled map images can't load, fall back to OpenStreetMap's own.
-    let tileErrors = 0, fallback = false;
-    tiles.on('tileerror', () => {
-      if (fallback || ++tileErrors < 4) return;
-      fallback = true;
-      tiles.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
-      tiles.options.subdomains = '';
-    });
     map.on('dragstart zoomstart', (e) => { if (e.originalEvent || e.type === 'dragstart') follow = false; });
-    new MutationObserver(() => { if (!fallback) tiles.setUrl(tileUrl()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   map.invalidateSize();
   render();

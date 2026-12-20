@@ -64,5 +64,5 @@ Live voice connects cars directly using free STUN servers. Some mobile networks 
 ## Third-party code (all MIT or BSD-2)
 
 - `public/vendor/realtime.js`: `@supabase/realtime-js` (MIT), bundled with esbuild.
-- `public/vendor/leaflet/`: Leaflet 1.9.4 (BSD-2-Clause). Map tiles © OpenStreetMap contributors, © CARTO.
+- `public/vendor/leaflet/`: Leaflet 1.9.4 (BSD-2-Clause). Map images © OpenStreetMap contributors (openstreetmap.org tile servers, free with credit).
 - `public/vendor/qrcode.js`: qrcode-generator 1.4.4 by Kazuhiko Arase (MIT).
