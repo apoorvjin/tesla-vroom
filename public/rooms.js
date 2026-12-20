@@ -6,7 +6,7 @@
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { loadHistory, saveMessage } from './history.js';
-import { initConvoy, showMap } from './convoy.js';
+import { initConvoy } from './convoy.js';
 import { initLive, setTalking, liveOn, heardLive } from './live.js';
 import { initInvite, openInvite } from './invite.js';
 
@@ -523,13 +523,6 @@ export function initRooms() {
   $('copyLink').addEventListener('click', () => openInvite(showCode(room), location.origin + location.pathname + '?room=' + room));
   $('horn').addEventListener('click', honk);
   $('recent').addEventListener('click', (e) => { const b = e.target.closest('[data-code]'); if (b) join(b.dataset.code); });
-  document.querySelectorAll('#roomTabs button').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('#roomTabs button').forEach((x) => x.classList.toggle('on', x === b));
-    const mapOn = b.dataset.tab === 'map';
-    $('feedCard').hidden = mapOn;
-    $('mapCard').hidden = !mapOn;
-    if (mapOn) showMap();
-  }));
   renderRecent();
   initInvite();
   initConvoy(api);

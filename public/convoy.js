@@ -28,7 +28,7 @@ function distM(a, b) {
 
 // ---------- sharing my location ----------
 function startSharing() {
-  if (watch != null || !api.room()) return;
+  if (watch != null) return;
   if (!navigator.geolocation) { note('This browser cannot read location.'); return; }
   note('Finding your location…');
   watch = navigator.geolocation.watchPosition(onFix, (e) => {
@@ -41,6 +41,7 @@ function stopSharing(tell = true) {
   lastSent = null;
   cars.delete(api.me.id);
   if (tell && api.room()) api.send({ kind: 'locoff' });
+  localStorage.setItem('vroom:shareLoc', '0');
   note('');
   render();
 }
@@ -59,6 +60,7 @@ function onFix(p) {
 }
 function sendLoc(fix) {
   lastSent = fix; lastSentAt = Date.now();
+  if (!api.room()) return;
   api.send({ kind: 'loc', lat: +fix.lat.toFixed(6), lon: +fix.lon.toFixed(6), spd: fix.spd == null ? null : +fix.spd.toFixed(1), hdg: fix.hdg == null ? null : Math.round(fix.hdg) });
 }
 function note(t) { $('mapNote').textContent = t; }
@@ -90,8 +92,16 @@ async function ensureMap() {
       maxZoom: 19, subdomains: 'abcd',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
     }).addTo(map);
+    // If the styled map images can't load, fall back to OpenStreetMap's own.
+    let tileErrors = 0, fallback = false;
+    tiles.on('tileerror', () => {
+      if (fallback || ++tileErrors < 4) return;
+      fallback = true;
+      tiles.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+      tiles.options.subdomains = '';
+    });
     map.on('dragstart zoomstart', (e) => { if (e.originalEvent || e.type === 'dragstart') follow = false; });
-    new MutationObserver(() => tiles.setUrl(tileUrl())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(() => { if (!fallback) tiles.setUrl(tileUrl()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   map.invalidateSize();
   render();
@@ -104,7 +114,8 @@ export function fitAll() {
 function leaderId() { return api.members()[0]?.id; }
 
 function render(forceFit = false) {
-  const members = api.members();
+  const inRoom = !!api.room();
+  const members = inRoom ? api.members() : (cars.has(api.me.id) || watch != null ? [{ id: api.me.id, name: api.me.name, color: api.me.color }] : []);
   const ids = new Set(members.map((p) => p.id));
   for (const id of cars.keys()) if (!ids.has(id) && id !== api.me.id) cars.delete(id);
   const lead = leaderId();
@@ -117,7 +128,11 @@ function render(forceFit = false) {
   if (!members.length) head = '';
   else if (lead === api.me.id) head = members.length > 1 ? 'You are leading' : '';
   else if (mine && leadCar) head = `You are ${fmtDist(distM(mine, leadCar))} from the leader`;
-  $('convoyHead').textContent = head;
+  $('convoyHead').textContent = head || 'See your group on the road';
+  $('mapHint').textContent = !inRoom
+    ? 'Create or join a room (Rooms in the menu) to see the other cars here. Everyone who turns on Share my location shows up.'
+    : members.length < 2 ? 'Invite other cars from the Rooms screen. They show up once they share their location.'
+    : watch == null ? 'Turn on Share my location so the others can see you too.' : '';
 
   // Car list.
   $('cars').innerHTML = members.map((p) => {
@@ -165,10 +180,14 @@ export function initConvoy(roomApi) {
   api.on('hello', () => { const c = cars.get(api.me.id); if (watch != null && c) setTimeout(() => sendLoc(c), 300 + Math.random() * 700); });
   api.onMembers(() => render());
   api.onRoom((code) => {
-    if (code) { follow = true; if (share.checked) startSharing(); }
-    else { stopSharing(false); cars.clear(); render(); }
+    if (code) { follow = true; const c = cars.get(api.me.id); if (c) sendLoc(c); }
+    else { for (const id of [...cars.keys()]) if (id !== api.me.id) cars.delete(id); }
+    render();
   });
+  share.addEventListener('change', () => localStorage.setItem('vroom:shareLoc', share.checked ? '1' : '0'));
+  if (localStorage.getItem('vroom:shareLoc') === '1') { share.checked = true; startSharing(); }
   $('fitAll').addEventListener('click', fitAll);
-  setInterval(() => { if (api.room()) render(); }, 10000);
+  setInterval(render, 10000);
+  render();
 }
 export function showMap() { ensureMap(); }

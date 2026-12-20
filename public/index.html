@@ -24,6 +24,7 @@
     <button class="ri" data-view="rev"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1116 0"/><path d="M12 18l5-6"/></svg>Rev</button>
     <button class="ri" data-view="sounds"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Sounds</button>
     <button class="ri" data-view="rooms"><span class="dot" id="roomDot" hidden></span><span class="count" id="unread" hidden></span><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Rooms</button>
+    <button class="ri" data-view="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
     <button class="ptt mini" id="pttRail" aria-label="Hold to talk" hidden><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1a7 7 0 006-6.9z"/></svg><span>Talk</span></button>
     <button class="ri help" id="help" aria-label="Show the tour"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></svg>Tour</button>
     <button class="ri theme" id="theme" aria-label="Change theme"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z"/></svg><span id="themeName">Auto</span></button>
@@ -90,6 +91,26 @@
         <div id="grid" class="grid" aria-live="polite"></div>
       </section>
 
+      <!-- ============ MAP ============ -->
+      <section class="view mapview" data-view="map" hidden>
+        <div class="head">
+          <h1><small>Convoy map</small><span id="convoyHead">See your group on the road</span></h1>
+          <div class="headr">
+            <label class="tog sharebox"><input type="checkbox" id="shareLoc" /> Share my location</label>
+            <button id="fitAll" class="btn">Show all cars</button>
+          </div>
+        </div>
+        <div class="mapgrid">
+          <div class="card mapcard"><div id="map" class="map"></div></div>
+          <div class="card carscard">
+            <h3>Cars</h3>
+            <p id="mapNote" class="muted status"></p>
+            <div id="cars" class="cars"></div>
+            <p id="mapHint" class="muted"></p>
+          </div>
+        </div>
+      </section>
+
       <!-- ============ ROOMS ============ -->
       <section class="view rooms" data-view="rooms" hidden>
         <div id="lobby" class="lobby">
@@ -123,7 +144,6 @@
             <h1><small>Room · <span id="memberCount"></span></small><span id="roomCode"></span></h1>
             <div class="headr">
               <div id="members" class="avs"></div>
-              <div class="seg" id="roomTabs"><button data-tab="chat" class="on">Chat</button><button data-tab="map">Map</button></div>
               <button id="copyLink" class="btn">Invite</button>
               <button id="leaveRoom" class="btn quiet">Leave</button>
             </div>
@@ -135,11 +155,6 @@
                 <input id="textMsg" maxlength="200" placeholder="Type a message" autocomplete="off" />
                 <button id="textSend" class="btn primary">Send</button>
               </form>
-            </div>
-            <div class="card mapcard" id="mapCard" hidden>
-              <div id="map" class="map"></div>
-              <div class="maphead"><label class="tog sharebox"><input type="checkbox" id="shareLoc" /> Share my location</label><b id="convoyHead"></b><span id="mapNote" class="muted"></span><button id="fitAll" class="btn">Show all cars</button></div>
-              <div id="cars" class="cars"></div>
             </div>
             <div class="card talk">
               <button id="ptt" class="ptt" aria-label="Hold to talk"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1a7 7 0 006-6.9z"/></svg><span>Hold to talk</span></button>

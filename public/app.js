@@ -1,6 +1,7 @@
 import { SOUNDS, buildEngine, loadEngines, enginesReady } from './sounds.js';
 import { initRooms } from './rooms.js';
 import { initTour } from './tour.js';
+import { showMap } from './convoy.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
@@ -345,7 +346,7 @@ function tick() {
 }
 
 // ---------- navigation: one view at a time ----------
-const VIEWS = ['drive', 'rev', 'sounds', 'rooms'];
+const VIEWS = ['drive', 'rev', 'sounds', 'rooms', 'map'];
 let view = 'drive';
 let unread = 0;
 function show(v) {
@@ -357,6 +358,7 @@ function show(v) {
     b.setAttribute('aria-current', b.dataset.view === v ? 'page' : 'false');
   });
   if (v === 'rooms') setUnread(0);
+  if (v === 'map') showMap();
   try { localStorage.setItem('vroom:view', v); } catch {}
 }
 function setUnread(n) {

@@ -244,3 +244,15 @@ h3 { margin: 0 0 4px; font-size: 22px; }
 .map { min-height: 260px; }
 .mapcard { overflow: hidden; }
 .cars { max-height: 150px; overflow-y: auto; }
+
+/* ---------- map screen ---------- */
+.mapgrid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; min-height: 420px; }
+.mapview .mapcard { padding: 10px; display: flex; }
+.mapview .map { flex: 1; min-height: 400px; }
+.carscard { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.carscard h3 { margin: 0; }
+.carscard p { margin: 0; }
+.carscard .cars { max-height: none; grid-template-columns: 1fr; overflow-y: auto; }
+.sharebox { padding: 6px 16px; min-height: 56px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
+#convoyHead { display: block; }
+@media (max-width: 1100px) { .mapgrid { grid-template-columns: 1fr; } }
