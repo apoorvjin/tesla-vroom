@@ -173,7 +173,9 @@ async function join(code) {
   updateTyping();
   send({ kind: 'hello' });
   system(`You joined room ${showCode(code)}. Share the code so others can join.`);
+  roomEvent();
 }
+function roomEvent() { window.dispatchEvent(new CustomEvent('vroom-room', { detail: room })); }
 
 async function leave() {
   stopRecording(true);
@@ -187,6 +189,7 @@ async function leave() {
   $('createRoom').disabled = $('joinRoom').disabled = false;
   history.replaceState(null, '', location.pathname + (useLocal ? '?transport=local' : ''));
   speechSynthesis?.cancel?.();
+  roomEvent();
 }
 
 function send(partial) {
@@ -230,6 +233,7 @@ function add(m, { quiet = false } = {}) {
   if (feed.length > 80) feed.splice(0, feed.length - 80);
   renderFeed();
   if (quiet || m.from === me.id) return;
+  window.dispatchEvent(new Event('vroom-msg'));
   chirp();
   if (m.kind === 'voice') { if ($('autoPlay').checked) queueVoice(m); }
   else if ($('readAloud').checked) speak(`${m.name} says: ${m.text}`);
@@ -249,11 +253,12 @@ function setMembers(list) {
     prevMembers.forEach((p) => { if (!now.has(p.id)) system(`${p.name} left`); });
   }
   $('members').innerHTML = members.map((p) =>
-    `<span class="member" style="--c:${colorFor(p.id)}">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>`).join('');
-  $('memberCount').textContent = members.length === 1 ? 'Just you so far' : `${members.length} cars in the room`;
+    `<span class="av" style="--c:${colorFor(p.id)}" title="${esc(p.name)}${p.id === me.id ? ' (you)' : ''}">${esc(initial(p.name))}</span>`).join('');
+  $('memberCount').textContent = members.length === 1 ? 'just you so far' : `${members.length} cars`;
 }
 
 // ---------- rendering ----------
+function initial(name) { return (String(name).trim()[0] || '?').toUpperCase(); }
 function time(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 function renderFeed() {
   const el = $('feed');
@@ -261,11 +266,12 @@ function renderFeed() {
   el.innerHTML = feed.map((m) => {
     if (m.kind === 'system') return `<div class="sys">${esc(m.text)}</div>`;
     const mine = m.from === me.id;
-    const who = `<span class="who" style="color:${m.color || colorFor(m.from)}">${mine ? 'You' : esc(m.name)}</span>`;
+    const who = `<span class="who">${mine ? 'You' : esc(m.name)} · ${time(m.ts)}</span>`;
+    const av = `<span class="a" style="--c:${m.color || colorFor(m.from)}">${esc(initial(mine ? me.name : m.name))}</span>`;
     const body = m.kind === 'voice'
       ? `<button class="playv" data-id="${esc(m.id)}">&#9654; Voice message · ${m.dur.toFixed(1)} s</button>`
       : `<span class="txt ${m.kind}">${esc(m.text)}</span>`;
-    return `<div class="msg ${mine ? 'mine' : ''}">${who} <span class="t">${time(m.ts)}</span><div>${body}</div></div>`;
+    return `<div class="msg ${mine ? 'mine' : ''}">${av}<div>${who}<div>${body}</div></div></div>`;
   }).join('');
   el.scrollTop = el.scrollHeight;
 }
@@ -328,7 +334,6 @@ async function getMic() {
 function releaseMic() { stream?.getTracks().forEach((t) => t.stop()); stream = null; }
 async function startRecording() {
   if (rec) return;
-  const ptt = $('ptt');
   try { await getMic(); } catch (e) {
     $('pttNote').textContent = e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it for this site in the browser settings.' : e.message;
     return;
@@ -341,11 +346,12 @@ async function startRecording() {
   rec.onstop = finishRecording;
   rec.start();
   recStart = performance.now();
-  ptt.classList.add('rec');
+  pttEls().forEach((b) => b.classList.add('rec'));
   duck(true);
   recTimer = setInterval(() => {
     const s = (performance.now() - recStart) / 1000;
-    ptt.querySelector('span').textContent = `Recording… ${s.toFixed(0)} s (let go to send)`;
+    $('ptt').querySelector('span').textContent = `Recording ${s.toFixed(0)} s · let go to send`;
+    $('pttRail').querySelector('span').textContent = `${s.toFixed(0)} s`;
     if (s >= MAX_VOICE_S) stopRecording();
   }, 200);
 }
@@ -359,9 +365,9 @@ function stopRecording(cancel = false) {
 async function finishRecording() {
   const r = rec;
   rec = null;
-  const ptt = $('ptt');
-  ptt.classList.remove('rec');
-  ptt.querySelector('span').textContent = 'Hold to talk';
+  pttEls().forEach((b) => b.classList.remove('rec'));
+  $('ptt').querySelector('span').textContent = 'Hold to talk';
+  $('pttRail').querySelector('span').textContent = 'Talk';
   duck(false);
   const dur = (performance.now() - recStart) / 1000;
   if (cancelled || dur < 0.5) { if (!cancelled) $('pttNote').textContent = 'Hold the button while you talk.'; return; }
@@ -377,6 +383,7 @@ async function finishRecording() {
   $('pttNote').textContent = '';
 }
 let pttHeld = false;
+const pttEls = () => [$('ptt'), $('pttRail')];
 
 // ---------- typing only while stopped ----------
 // Drive Sync reports speed; while the car is moving the keyboard is turned off.
@@ -434,10 +441,11 @@ export function initRooms() {
     const m = feed.find((x) => x.id === b.dataset.id);
     if (m) queueVoice(m);
   });
-  const ptt = $('ptt');
-  ptt.addEventListener('pointerdown', (e) => { ptt.setPointerCapture(e.pointerId); pttHeld = true; startRecording(); });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => ptt.addEventListener(ev, () => { if (!pttHeld) return; pttHeld = false; stopRecording(); }));
-  ptt.addEventListener('contextmenu', (e) => e.preventDefault());
+  pttEls().forEach((ptt) => {
+    ptt.addEventListener('pointerdown', (e) => { ptt.setPointerCapture(e.pointerId); pttHeld = true; startRecording(); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => ptt.addEventListener(ev, () => { if (!pttHeld) return; pttHeld = false; stopRecording(); }));
+    ptt.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
   $('micTest').addEventListener('click', async () => {
     try { await getMic(); $('pttNote').textContent = 'Microphone works. Hold the button to talk.'; }
     catch (e) { $('pttNote').textContent = e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it for this site in the browser settings.' : e.message; }

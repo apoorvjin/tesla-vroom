@@ -3,116 +3,151 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <meta name="theme-color" content="#0b0d10" />
+  <meta name="theme-color" content="#f3f4f6" />
   <title>Vroom — Engine Sounds</title>
-  <meta name="description" content="Engine sounds for your car's browser: a soundboard, a hold-to-rev pad and Drive Sync, where the engine follows your real speed." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e23b3b'/%3E%3Cpath d='M7 20h3l3-8 3 12 3-9 2 5h4' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="description" content="Engine sounds for your car's browser: a soundboard, a pedal-style rev pad, Drive Sync that follows your real speed, and car-to-car rooms." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bfd'/%3E%3Cpath d='M7 20h3l3-8 3 12 3-9 2 5h4' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script>
+    // Theme before first paint: auto = dark from 7 pm to 7 am.
+    (function () {
+      var m = 'auto'; try { m = localStorage.getItem('vroom:theme') || 'auto'; } catch (e) {}
+      var h = new Date().getHours();
+      document.documentElement.dataset.theme = m === 'auto' ? (h >= 19 || h < 7 ? 'dark' : 'light') : m;
+    })();
+  </script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e23b3b"/><path d="M7 20h3l3-8 3 12 3-9 2 5h4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Vroom</span>
-    </div>
-    <div class="controls">
-      <label class="vol">
-        <span>Volume</span>
-        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" />
-      </label>
-      <button id="loop" class="pill" aria-pressed="false">Loop</button>
-      <button id="stop" class="pill stop">Stop all</button>
-    </div>
-  </header>
+  <nav class="rail" aria-label="Sections">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M7 20h3l3-8 3 12 3-9 2 5h4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <button class="ri" data-view="drive"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/></svg>Drive</button>
+    <button class="ri" data-view="rev"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1116 0"/><path d="M12 18l5-6"/></svg>Rev</button>
+    <button class="ri" data-view="sounds"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Sounds</button>
+    <button class="ri" data-view="rooms"><span class="dot" id="roomDot" hidden></span><span class="count" id="unread" hidden></span><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Rooms</button>
+    <button class="ptt mini" id="pttRail" aria-label="Hold to talk" hidden><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1a7 7 0 006-6.9z"/></svg><span>Talk</span></button>
+    <button class="ri theme" id="theme" aria-label="Change theme"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z"/></svg><span id="themeName">Auto</span></button>
+  </nav>
 
-  <main>
-    <div class="toprow">
-    <section class="drive">
-      <div class="drivehead">
-        <div>
-          <h2>Drive Sync</h2>
-          <p class="muted">The engine sound follows the car's speed: louder and higher-revving as you speed up, quieter when you ease off. It reads speed from the browser's location, so allow location access when asked.</p>
-          <div class="engchip">Engine: <b class="engname"></b> <span class="muted">· tap any sound below to change it</span></div>
-        </div>
-        <div class="seg" id="units"><button data-u="kmh" class="on">km/h</button><button data-u="mph">mph</button></div>
-      </div>
-      <div class="dash">
-        <div class="gauge"><span id="dSpeed">0</span><small id="dUnit">km/h</small></div>
-        <div class="gauge"><span id="dGear">N</span><small>gear</small></div>
-        <div class="gauge"><span id="dRpm">0</span><small>rpm</small></div>
-        <div class="bar"><div id="dVol"></div><small>engine volume</small></div>
-      </div>
-      <div class="drivectl">
-        <button id="driveBtn" class="pill big2">Start Drive Sync</button>
-        <label class="sim"><input type="checkbox" id="simOn" /> Test mode (no GPS)</label>
-        <input id="simSpeed" type="range" min="0" max="180" step="1" value="0" disabled />
-      </div>
-      <p id="dStatus" class="muted small"></p>
-    </section>
-    <section class="revpad">
-      <div>
-        <h2>Rev Pad</h2>
-        <p>Use it like a pedal: touch low for a light blip, slide up to floor it. Let go to lift off.</p>
-        <div class="engchip">Engine: <b class="engname"></b></div>
-      </div>
-      <button id="rev" class="revbtn" aria-label="Throttle: touch and slide up to rev">
-        <span class="revfill" id="revFill"></span>
-        <span class="needle" id="needle"></span>
-        <span class="revlabel" id="revLabel">PRESS</span>
-      </button>
-      <button id="ignition" class="pill">Start engine</button>
-    </section>
-    </div>
+  <div class="shell">
+    <header class="bar">
+      <div class="engchip"><span class="muted">Engine</span> <b class="engname"></b></div>
+      <label class="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6"/></svg><span class="sr">Volume</span>
+        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+      <button id="stop" class="btn quiet">Stop all</button>
+    </header>
 
-    <section class="rooms" id="rooms">
-      <div class="roomshead">
-        <div>
-          <h2>Car-to-Car Rooms</h2>
-          <p class="muted">Create a room, share its code, and talk with the other cars in your group: quick bubbles, messages and push-to-talk.</p>
+    <main>
+      <!-- ============ DRIVE ============ -->
+      <section class="view drive" data-view="drive">
+        <div class="head">
+          <h1><small>Drive Sync</small>The engine follows your speed</h1>
+          <div class="seg" id="units"><button data-u="kmh" class="on">km/h</button><button data-u="mph">mph</button></div>
         </div>
-        <label class="namebox">Your car's name <input id="myName" maxlength="24" autocomplete="off" /></label>
-      </div>
-      <div id="lobby" class="lobby">
-        <button id="createRoom" class="pill big2">Create room</button>
-        <span class="muted">or</span>
-        <div class="joinrow">
-          <input id="joinCode" placeholder="Room code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-          <button id="joinRoom" class="pill">Join</button>
-        </div>
-        <p id="roomStatus" class="muted small"></p>
-      </div>
-      <div id="inroom" class="inroom" hidden>
-        <div class="roombar">
-          <div class="code">Room <b id="roomCode"></b></div>
-          <button id="copyLink" class="pill">Copy invite link</button>
-          <span id="memberCount" class="muted"></span>
-          <button id="leaveRoom" class="pill stop">Leave</button>
-        </div>
-        <div id="members" class="members"></div>
-        <div class="roomgrid">
-          <div id="feed" class="feed" aria-live="polite"></div>
-          <div class="talk">
-            <button id="ptt" class="ptt" aria-label="Hold to talk"><span>Hold to talk</span></button>
-            <p id="pttNote" class="muted small"></p>
-            <button id="micTest" class="pill ghost">Test microphone</button>
-            <label class="tog"><input type="checkbox" id="readAloud" checked /> Read messages aloud</label>
-            <label class="tog"><input type="checkbox" id="autoPlay" checked /> Auto-play voice messages</label>
+        <div class="drivegrid">
+          <div class="card speed">
+            <div class="gear"><small>Gear</small><b id="dGear">N</b></div>
+            <div class="big"><span id="dSpeed">0</span><small id="dUnit">km/h</small></div>
+            <div class="rpm"><span id="dRpm">0</span> rpm</div>
+            <div class="meter"><div id="dVol"></div></div>
+            <div class="meterlbl muted">Engine volume</div>
+          </div>
+          <div class="card side">
+            <button id="driveBtn" class="btn primary huge">Start Drive Sync</button>
+            <p id="dStatus" class="muted status"></p>
+            <p class="muted small">Faster means louder and higher revs; easing off makes it quieter. Allow location access when asked.</p>
+            <div class="test">
+              <label class="tog"><input type="checkbox" id="simOn" /> Test mode (no GPS)</label>
+              <input id="simSpeed" type="range" min="0" max="180" step="1" value="0" disabled aria-label="Test speed" />
+            </div>
           </div>
         </div>
-        <div id="bubbles" class="bubbles"></div>
-        <form id="textForm" class="textrow">
-          <input id="textMsg" maxlength="200" placeholder="Type a message" autocomplete="off" />
-          <button id="textSend" class="pill">Send</button>
-        </form>
-      </div>
-    </section>
+      </section>
 
-    <h2 class="sect">Engine Sounds</h2>
+      <!-- ============ REV ============ -->
+      <section class="view rev" data-view="rev" hidden>
+        <div class="head">
+          <h1><small>Rev Pad</small>Use it like a pedal</h1>
+          <button id="ignition" class="btn primary">Start engine</button>
+        </div>
+        <div class="card revcard">
+          <button id="rev" class="revbtn" aria-label="Throttle: touch and slide up to rev">
+            <span class="revfill" id="revFill"></span>
+            <span class="needle" id="needle"></span>
+            <span class="revlabel" id="revLabel">PRESS</span>
+          </button>
+          <p class="muted">Touch low for a light blip, slide up to floor it, let go to lift off.</p>
+        </div>
+      </section>
 
-    <section id="grid" class="grid" aria-live="polite"></section>
+      <!-- ============ SOUNDS ============ -->
+      <section class="view sounds" data-view="sounds" hidden>
+        <div class="head">
+          <h1><small>Engine sounds</small>Tap to play</h1>
+          <button id="loop" class="btn" aria-pressed="false">Loop</button>
+        </div>
+        <p class="muted hint">The sound you tap also becomes the engine for Drive Sync and the Rev Pad.</p>
+        <div id="grid" class="grid" aria-live="polite"></div>
+      </section>
 
-  </main>
+      <!-- ============ ROOMS ============ -->
+      <section class="view rooms" data-view="rooms" hidden>
+        <div id="lobby" class="lobby">
+          <div class="head"><h1><small>Car-to-car rooms</small>Talk with your group</h1></div>
+          <div class="lobbygrid">
+            <div class="card">
+              <h3>Start a room</h3>
+              <p class="muted">You get a code to share with the other cars.</p>
+              <button id="createRoom" class="btn primary huge">Create room</button>
+            </div>
+            <div class="card">
+              <h3>Join a room</h3>
+              <p class="muted">Enter the code someone shared.</p>
+              <div class="joinrow">
+                <input id="joinCode" placeholder="ABC-234" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                <button id="joinRoom" class="btn primary">Join</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Your car's name</h3>
+              <p class="muted">Shown to everyone in the room.</p>
+              <input id="myName" maxlength="24" autocomplete="off" />
+            </div>
+          </div>
+          <p id="roomStatus" class="muted status"></p>
+        </div>
 
+        <div id="inroom" class="inroom" hidden>
+          <div class="head">
+            <h1><small>Room · <span id="memberCount"></span></small><span id="roomCode"></span></h1>
+            <div class="headr">
+              <div id="members" class="avs"></div>
+              <button id="copyLink" class="btn">Copy invite link</button>
+              <button id="leaveRoom" class="btn quiet">Leave</button>
+            </div>
+          </div>
+          <div class="roomgrid">
+            <div class="card feedcard">
+              <div id="feed" class="feed" aria-live="polite"></div>
+              <form id="textForm" class="textrow">
+                <input id="textMsg" maxlength="200" placeholder="Type a message" autocomplete="off" />
+                <button id="textSend" class="btn primary">Send</button>
+              </form>
+            </div>
+            <div class="card talk">
+              <button id="ptt" class="ptt" aria-label="Hold to talk"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-2.1a7 7 0 006-6.9z"/></svg><span>Hold to talk</span></button>
+              <p id="pttNote" class="muted small"></p>
+              <div class="opts">
+                <label class="tog"><input type="checkbox" id="readAloud" checked /> Read messages aloud</label>
+                <label class="tog"><input type="checkbox" id="autoPlay" checked /> Auto-play voice</label>
+                <button id="micTest" class="link">Test microphone</button>
+              </div>
+            </div>
+          </div>
+          <div id="bubbles" class="bubbles"></div>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <script type="module" src="/app.js"></script>
 </body>

@@ -342,6 +342,55 @@ function tick() {
   $('dVol').style.width = Math.round((vol / 0.85) * 100) + '%';
 }
 
+// ---------- navigation: one view at a time ----------
+const VIEWS = ['drive', 'rev', 'sounds', 'rooms'];
+let view = 'drive';
+let unread = 0;
+function show(v) {
+  if (!VIEWS.includes(v)) v = 'drive';
+  view = v;
+  document.querySelectorAll('.view').forEach((el) => (el.hidden = el.dataset.view !== v));
+  document.querySelectorAll('.ri[data-view]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.view === v);
+    b.setAttribute('aria-current', b.dataset.view === v ? 'page' : 'false');
+  });
+  if (v === 'rooms') setUnread(0);
+  try { localStorage.setItem('vroom:view', v); } catch {}
+}
+function setUnread(n) {
+  unread = n;
+  const el = $('unread');
+  el.hidden = !n;
+  el.textContent = n > 9 ? '9+' : n;
+}
+document.querySelectorAll('.ri[data-view]').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+window.addEventListener('vroom-msg', () => { if (view !== 'rooms') setUnread(unread + 1); });
+// While in a room: a green dot on Rooms and a talk button in the rail on every screen.
+window.addEventListener('vroom-room', (e) => {
+  $('roomDot').hidden = !e.detail;
+  $('pttRail').hidden = !e.detail;
+  if (!e.detail) setUnread(0);
+});
+
+// ---------- theme: Auto (dark 7 pm to 7 am), Light, Dark ----------
+const THEMES = ['auto', 'light', 'dark'];
+let themeMode = localStorage.getItem('vroom:theme') || 'auto';
+function applyTheme() {
+  const h = new Date().getHours();
+  const t = themeMode === 'auto' ? (h >= 19 || h < 7 ? 'dark' : 'light') : themeMode;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0f1115' : '#f3f4f6';
+  $('themeName').textContent = themeMode[0].toUpperCase() + themeMode.slice(1);
+}
+$('theme').addEventListener('click', () => {
+  themeMode = THEMES[(THEMES.indexOf(themeMode) + 1) % THEMES.length];
+  localStorage.setItem('vroom:theme', themeMode);
+  applyTheme();
+});
+setInterval(applyTheme, 60000);
+applyTheme();
+
 renderGrid();
 showEngine();
 initRooms();
+show(new URLSearchParams(location.search).get('room') ? 'rooms' : localStorage.getItem('vroom:view'));
