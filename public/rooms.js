@@ -130,7 +130,7 @@ function valid(m) {
     case 'loc': {
       const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
       if (!num(m.lat, -90, 90) || !num(m.lon, -180, 180)) return null;
-      return { ...base, kind: 'loc', lat: m.lat, lon: m.lon, spd: num(m.spd, 0, 150) ? m.spd : null, hdg: num(m.hdg, 0, 360) ? m.hdg : null };
+      return { ...base, kind: 'loc', acc: num(m.acc, 0, 5000) ? m.acc : null, lat: m.lat, lon: m.lon, spd: num(m.spd, 0, 150) ? m.spd : null, hdg: num(m.hdg, 0, 360) ? m.hdg : null };
     }
     case 'live':
     case 'talk':

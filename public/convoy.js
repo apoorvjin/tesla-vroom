@@ -11,6 +11,7 @@ const STALE = 60000;       // ms without an update before a car shows "no signal
 let api = null;
 const cars = new Map();    // id -> { lat, lon, spd, hdg, at }
 let watch = null, lastSent = null, lastSentAt = 0;
+let accCircle = null;
 let map = null, tiles = null, markers = new Map(), follow = true, leafletP = null;
 
 const units = () => (localStorage.getItem('vroom:units') === 'mph' ? 'mph' : 'kmh');
@@ -33,7 +34,7 @@ function startSharing() {
   note('Finding your location…');
   watch = navigator.geolocation.watchPosition(onFix, (e) => {
     note(e.code === 1 ? 'Location access was blocked. Allow location for this site in the browser settings.' : 'Waiting for GPS…');
-  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
 function stopSharing(tell = true) {
   if (watch != null) navigator.geolocation.clearWatch(watch);
@@ -47,9 +48,15 @@ function stopSharing(tell = true) {
 }
 function onFix(p) {
   const c = p.coords;
-  const fix = { lat: c.latitude, lon: c.longitude, spd: c.speed != null && c.speed >= 0 ? c.speed : null, hdg: c.heading != null && !isNaN(c.heading) ? c.heading : null, at: Date.now() };
-  // Without a speed reading, estimate it from the last fix.
+  const fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy || 0, spd: c.speed != null && c.speed >= 0 ? c.speed : null, hdg: c.heading != null && !isNaN(c.heading) ? c.heading : null, at: Date.now() };
   const prev = cars.get(api.me.id);
+  // Accuracy: ignore a rough fix (cell tower or Wi-Fi guess) while a recent good GPS fix exists.
+  if (prev && fix.acc > 150 && prev.acc < fix.acc / 2 && fix.at - prev.at < 20000) { note(`Weak GPS signal (±${Math.round(fix.acc)} m)`); return; }
+  // Parked: GPS wanders a few metres; hold the pin still unless it really moved.
+  if (prev && (fix.spd ?? 0) < 1 && distM(prev, fix) < Math.max(8, Math.min(fix.acc, prev.acc) * 0.6)) {
+    fix.lat = prev.lat; fix.lon = prev.lon;
+  }
+  // Without a speed reading, estimate it from the last fix.
   if (fix.spd == null && prev) { const dt = (fix.at - prev.at) / 1000; if (dt > 0.5) fix.spd = distM(prev, fix) / dt; }
   cars.set(api.me.id, fix);
   note('');
@@ -61,7 +68,7 @@ function onFix(p) {
 function sendLoc(fix) {
   lastSent = fix; lastSentAt = Date.now();
   if (!api.room()) return;
-  api.send({ kind: 'loc', lat: +fix.lat.toFixed(6), lon: +fix.lon.toFixed(6), spd: fix.spd == null ? null : +fix.spd.toFixed(1), hdg: fix.hdg == null ? null : Math.round(fix.hdg) });
+  api.send({ kind: 'loc', acc: Math.round(fix.acc), lat: +fix.lat.toFixed(6), lon: +fix.lon.toFixed(6), spd: fix.spd == null ? null : +fix.spd.toFixed(1), hdg: fix.hdg == null ? null : Math.round(fix.hdg) });
 }
 function note(t) { $('mapNote').textContent = t; }
 
@@ -131,6 +138,7 @@ function render(forceFit = false) {
     if (c) {
       const stale = now - c.at > STALE;
       stat = stale ? 'No signal' : c.spd != null && c.spd < 1.4 ? 'Stopped' : c.spd != null ? fmtSpeed(c.spd) : 'Moving';
+      if (c.acc) stat += ` · ±${fmtDist(c.acc)}`;
       if (!you && mine) stat += ' · ' + fmtDist(distM(mine, c)) + ' away';
     }
     return `<div class="car${c ? '' : ' off'}"><span class="a" style="--c:${p.color}">${esc((p.name || '?')[0].toUpperCase())}</span>
@@ -141,6 +149,12 @@ function render(forceFit = false) {
   // Markers.
   for (const [id, mk] of markers) if (!cars.has(id)) { mk.remove(); markers.delete(id); }
   const pts = [];
+  // Shaded circle around my pin: where I really might be, given the GPS accuracy.
+  const mine2 = cars.get(api.me.id);
+  if (mine2 && mine2.acc) {
+    if (!accCircle) accCircle = L.circle([mine2.lat, mine2.lon], { radius: mine2.acc, color: '#3b5bfd', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
+    else accCircle.setLatLng([mine2.lat, mine2.lon]).setRadius(mine2.acc);
+  } else if (accCircle) { accCircle.remove(); accCircle = null; }
   for (const [id, c] of cars) {
     const p = members.find((x) => x.id === id) || { name: 'You', color: api.me.color };
     const stale = now - c.at > STALE;
@@ -163,7 +177,7 @@ export function initConvoy(roomApi) {
   api = roomApi;
   const share = $('shareLoc');
   share.addEventListener('change', () => (share.checked ? startSharing() : stopSharing()));
-  api.on('loc', (m) => { cars.set(m.from, { lat: m.lat, lon: m.lon, spd: m.spd, hdg: m.hdg, at: Date.now() }); render(); });
+  api.on('loc', (m) => { cars.set(m.from, { lat: m.lat, lon: m.lon, acc: m.acc, spd: m.spd, hdg: m.hdg, at: Date.now() }); render(); });
   api.on('locoff', (m) => { cars.delete(m.from); render(); });
   // A newcomer should see everyone straight away, not after the next update.
   api.on('hello', () => { const c = cars.get(api.me.id); if (watch != null && c) setTimeout(() => sendLoc(c), 300 + Math.random() * 700); });
