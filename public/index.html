@@ -57,6 +57,7 @@
             <button id="driveBtn" class="btn primary huge">Start Drive Sync</button>
             <p id="dStatus" class="muted status"></p>
             <button id="driveRetry" class="btn primary" hidden>Try again</button>
+            <div class="loctip-slot"></div>
             <p class="muted small">Faster means louder and higher revs; easing off makes it quieter. Allow location access when asked.</p>
             <div class="test">
               <label class="tog"><input type="checkbox" id="simOn" /> Test mode (no GPS)</label>
@@ -106,6 +107,7 @@
           <button id="locRetry" class="btn primary" hidden>Try again</button>
           <p id="mapDetail" class="muted small status"></p>
         </div>
+        <div class="loctip-slot"></div>
         <div class="mapgrid">
           <div class="card mapcard"><div id="map" class="map"></div></div>
           <div class="card carscard">
@@ -190,6 +192,20 @@
       <div class="trow"><button id="copyInvite" class="btn">Copy link</button><button id="closeInvite" class="btn primary">Done</button></div>
     </div>
   </div>
+
+  <template id="locTip">
+<details class="loctip">
+  <summary>Location not working?</summary>
+  <p>The site needs your location for Drive Sync and the map. If it keeps saying blocked or denied, your device's own settings are probably blocking the browser, even when the site itself is allowed.</p>
+  <ul>
+    <li><b>iPhone (Safari):</b> Settings → Privacy &amp; Security → Location Services: turn it on, then tap <b>Safari Websites</b> and pick <b>While Using the App</b> (it's often set to <b>Never</b>). Turn on Precise Location too.</li>
+    <li><b>iPhone (Chrome or another browser):</b> same screen, but tap that browser's name instead of Safari Websites.</li>
+    <li><b>Android (Chrome):</b> Settings → Location: on. Then in Chrome tap the icon next to the address → Permissions → Location → Allow.</li>
+    <li><b>Car browser:</b> choose Allow when it asks. If you said no before, check the browser's site settings or the car's privacy settings.</li>
+  </ul>
+  <p>Then fully close and reopen the browser, come back here and tap <b>Try again</b>.</p>
+</details>
+  </template>
 
   <script type="module" src="/app.js"></script>
 </body>

@@ -402,3 +402,6 @@ showEngine();
 initRooms();
 show(new URLSearchParams(location.search).get('room') ? 'rooms' : localStorage.getItem('vroom:view'));
 initTour(show);
+// "Location not working?" tip on the Drive and Map screens; it opens by itself when location is blocked.
+document.querySelectorAll('.loctip-slot').forEach((el) => el.appendChild($('locTip').content.cloneNode(true)));
+window.addEventListener('vroom-loc-blocked', () => document.querySelectorAll('.loctip').forEach((d) => (d.open = true)));

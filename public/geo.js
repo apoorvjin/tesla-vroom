@@ -6,8 +6,8 @@
 
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const BLOCKED = IOS
-  ? 'Your iPhone is blocking location for Safari. Open Settings → Privacy & Security → Location Services: turn it on, then tap Safari Websites and pick While Using the App (not Never). Also check Settings → Screen Time → Content & Privacy Restrictions → Location Services. Then come back and tap Try again.'
-  : 'Location is blocked for this site. Allow it in the browser\'s site settings (the icon next to the address), then tap Try again.';
+  ? 'Your iPhone is blocking location for Safari. See the steps below.'
+  : 'Location is blocked. See the steps below.';
 const PAUSED = 'Location paused. Tap Try again.';
 
 export async function permissionState() {
@@ -31,6 +31,7 @@ export function watchLocation(onFix, onMsg, opts = {}) {
       // Denied even though the request came from a tap: the phone's own settings block it.
       const blocked = tapped || (await permissionState()) === 'denied';
       onMsg(blocked ? BLOCKED : PAUSED, blocked ? 'denied' : 'retry', detail);
+      if (blocked) window.dispatchEvent(new Event('vroom-loc-blocked'));
       return;
     }
     onMsg('Looking for GPS signal…', 'wait', detail);

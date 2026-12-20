@@ -281,3 +281,16 @@ h3 { margin: 0 0 4px; font-size: 22px; }
 .locbar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .locbar:not(:has(:not(:empty):not([hidden]))) { display: none; }
 .locbar p { margin: 0; }
+
+/* ---------- location help tip ---------- */
+.loctip { border-radius: 16px; background: var(--panel2); padding: 0 16px; font-size: 16px; }
+.mapview .loctip { background: var(--panel); border: 1px solid var(--line); }
+.loctip summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 700; color: var(--accent); list-style: none; }
+.loctip summary::-webkit-details-marker { display: none; }
+.loctip summary::before { content: "?"; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); margin-right: 10px; font-size: 14px; }
+.loctip[open] { padding-bottom: 12px; }
+.loctip p { margin: 4px 0 10px; }
+.loctip ul { margin: 0 0 10px; padding-left: 20px; }
+.loctip li { margin: 6px 0; }
+.side .loctip-slot { margin-top: auto; }
+.side .test { margin-top: 0; }

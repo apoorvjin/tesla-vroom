@@ -12,6 +12,7 @@ A touch-friendly engine-sound site for a car's touchscreen browser.
   - **Live voice**: an instant walkie-talkie over direct links between cars (WebRTC). Voice clips still go out too, so nobody misses a message.
   - **Saved messages**: typed messages and bubbles are kept for 24 hours (optional, see below), so late joiners see the chat.
   - **Phone companion**: scan the QR code with a phone to join from it, useful if the car's microphone doesn't work.
+- **Location help**: a "Location not working?" tip on the Drive and Map screens with steps for iPhone, Android and car browsers. It opens by itself when location is blocked.
 - **Light and dark themes** (automatic by time of day) and a **first-visit tour** (replay with the Tour button).
 
 It is a static site with no build step. Everything is in `public/`.
