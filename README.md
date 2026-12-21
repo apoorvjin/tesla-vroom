@@ -11,6 +11,7 @@ A touch-friendly engine-sound site for a car's touchscreen browser.
   - **Convoy map**: cars that turn on *Share my location* appear on a live map with speed, distance and a "Stopped" tag; the car that has been in the room longest is the leader.
   - **Live voice**: an instant walkie-talkie over direct links between cars (WebRTC). Voice clips still go out too, so nobody misses a message.
   - **Saved messages**: typed messages and bubbles are kept for 24 hours (optional, see below), so late joiners see the chat.
+  - **Stays connected**: minimising the browser (to look at the map, music, etc.) doesn't leave the room. The site rejoins automatically as the same car when it comes back or reloads, and others see a car that drops out as "away" for 3 minutes before it counts as left. Only the Leave button leaves.
   - **Phone companion**: scan the QR code with a phone to join from it, useful if the car's microphone doesn't work.
 - **Location help**: a "Location not working?" tip on the Drive and Map screens with steps for iPhone, Android and car browsers. It opens by itself when location is blocked.
 - **Light and dark themes** (automatic by time of day) and a **first-visit tour** (replay with the Tour button).

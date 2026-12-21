@@ -294,3 +294,4 @@ h3 { margin: 0 0 4px; font-size: 22px; }
 .loctip li { margin: 6px 0; }
 .side .loctip-slot { margin-top: auto; }
 .side .test { margin-top: 0; }
+.av.away { opacity: .4; filter: grayscale(.6); }

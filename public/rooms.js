@@ -26,14 +26,20 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // ---------- identity ----------
 function loadMe() {
   // The name is remembered per device; the id is per tab, so two tabs count as two cars.
-  let id = sessionStorage.getItem('vroom:id');
-  if (!id) {
-    id = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
-    sessionStorage.setItem('vroom:id', id);
-  }
+  let id = sessionStorage.getItem('vroom:id') || activeRoom()?.id;
+  if (!id) id = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+  sessionStorage.setItem('vroom:id', id);
   const name = (localStorage.getItem('vroom:name') || '').slice(0, 24) || 'Car ' + (100 + Math.floor(Math.random() * 900));
   localStorage.setItem('vroom:name', name);
   return { id, name, color: colorFor(id) };
+}
+// The room this car is in, kept so a minimised or reloaded browser can rejoin as the same car.
+const ACTIVE_FOR = 6 * 3600 * 1000;
+function activeRoom() {
+  try {
+    const a = JSON.parse(localStorage.getItem('vroom:active') || 'null');
+    return a && /^[A-Z0-9]{6}$/.test(a.code) && Date.now() - a.seen < ACTIVE_FOR ? a : null;
+  } catch { return null; }
 }
 function colorFor(id) {
   let h = 0;
@@ -54,7 +60,9 @@ class SupabaseTransport {
   async join(code, me, on) {
     const { RealtimeClient } = await import('./vendor/realtime.js');
     const ws = SUPABASE_URL.replace(/^http/, 'ws').replace(/\/$/, '') + '/realtime/v1';
-    this.client = new RealtimeClient(ws, { params: { apikey: SUPABASE_ANON_KEY, eventsPerSecond: 20 } });
+    // worker: the keep-alive runs in a background worker, which browsers throttle far less
+    // than the page while it is minimised or hidden.
+    this.client = new RealtimeClient(ws, { params: { apikey: SUPABASE_ANON_KEY, eventsPerSecond: 20 }, worker: !!window.Worker, heartbeatIntervalMs: 20000 });
     const ch = this.client.channel('vroom-room-' + code, { config: { broadcast: { self: false }, presence: { key: me.id } } });
     this.ch = ch;
     ch.on('broadcast', { event: 'm' }, ({ payload }) => on.message(payload));
@@ -67,7 +75,8 @@ class SupabaseTransport {
       ch.subscribe(async (status, err) => {
         if (status === 'SUBSCRIBED') {
           clearTimeout(t);
-          await ch.track({ id: me.id, name: me.name, color: me.color, at: Date.now() });
+          // Runs again after every automatic reconnect, so we reappear in the member list.
+          await ch.track({ id: me.id, name: me.name, color: me.color, at: me.at });
           resolve();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           clearTimeout(t);
@@ -77,9 +86,10 @@ class SupabaseTransport {
     });
   }
   send(msg) { return this.ch.send({ type: 'broadcast', event: 'm', payload: msg }); }
-  rename(me) { return this.ch.track({ id: me.id, name: me.name, color: me.color, at: Date.now() }); }
-  async leave() {
-    try { await this.ch?.untrack(); } catch {}
+  rename(me) { return this.ch.track({ id: me.id, name: me.name, color: me.color, at: me.at }); }
+  healthy() { return !!(this.client?.isConnected() && this.ch?.state === 'joined'); }
+  async leave(quiet) {
+    if (!quiet) try { await this.ch?.untrack(); } catch {}
     try { if (this.ch) await this.client.removeChannel(this.ch); } catch {}
     try { this.client?.disconnect(); } catch {}
   }
@@ -96,7 +106,7 @@ class LocalTransport {
       else if (data.t === 'm') on.message(data.m);
     };
     this.beat = () => this.bc.postMessage({ t: 'p', p: { id: me.id, name: me.name, color: me.color, at: this.at } });
-    this.at = Date.now();
+    this.at = me.at;
     this.timer = setInterval(() => { this.beat(); this.sync(); }, 1000);
     this.beat();
     this.sync();
@@ -108,7 +118,8 @@ class LocalTransport {
   }
   send(msg) { this.bc.postMessage({ t: 'm', m: msg }); }
   rename(me) { this.me = me; this.beat(); this.sync(); }
-  leave() { clearInterval(this.timer); this.bc.postMessage({ t: 'bye', id: this.me.id }); this.bc.close(); }
+  healthy() { return !this.closed; }
+  leave(quiet) { clearInterval(this.timer); if (!quiet) this.bc.postMessage({ t: 'bye', id: this.me.id }); this.bc.close(); this.closed = true; }
 }
 
 // ---------- message checks (anyone with the code can send, so validate everything) ----------
@@ -182,6 +193,7 @@ const api = {
   me,
   room: () => room,
   members: () => members.map((p) => ({ ...p, color: colorFor(p.id) })),
+  present: () => present.map((p) => p.id),
   send: (partial) => send(partial),
   on: (kind, fn) => (handlers[kind] ||= []).push(fn),
   onMembers: (fn) => memberHooks.push(fn),
@@ -191,24 +203,33 @@ const api = {
 const fire = (list, ...a) => list.forEach((fn) => { try { fn(...a); } catch (e) { console.error(e); } });
 const mid = () => me.id.slice(0, 8) + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 
-async function join(code) {
+async function join(code, { rejoin = false } = {}) {
   code = cleanCode(code);
   if (code.length !== 6) return status('A room code has 6 letters and numbers, like ABC-234.');
   if (!configured) return status('Rooms aren\'t set up yet: the site needs its Supabase project details (see the README).');
-  status('Connecting…');
+  status(rejoin ? 'Reconnecting to your room…' : 'Connecting…');
   $('createRoom').disabled = $('joinRoom').disabled = true;
+  // Keep our place: the original join time decides who leads the convoy.
+  const prev = activeRoom();
+  me.at = prev && prev.code === code && prev.at ? prev.at : Date.now();
+  quietUntil = Date.now() + 4000;
+  joining = true;
   try {
     transport = useLocal ? new LocalTransport() : new SupabaseTransport();
     await transport.join(code, me, { message: receive, members: setMembers });
+    joining = false;
   } catch (e) {
+    joining = false;
     status((e && e.message) || 'Could not join the room.');
     transport = null;
     $('createRoom').disabled = $('joinRoom').disabled = false;
+    if (rejoin) scheduleRejoin();
     return;
   }
+  const same = room === code;
   room = code;
-  feed = [];
-  seenIds.clear();
+  saveActive();
+  if (!same) { feed = []; seenIds.clear(); }
   localStorage.setItem('vroom:lastRoom', code);
   history.replaceState(null, '', '?room=' + code + (useLocal ? '&transport=local' : ''));
   $('roomCode').textContent = showCode(code);
@@ -218,7 +239,9 @@ async function join(code) {
   renderFeed();
   updateTyping();
   send({ kind: 'hello' });
-  system(`You joined room ${showCode(code)}. Share the code so others can join.`);
+  if (!rejoin) system(`You joined room ${showCode(code)}. Share the code so others can join.`);
+  else if (same) system('Reconnected');
+  else system(`Back in room ${showCode(code)}.`);
   remember(code);
   roomEvent();
   fire(roomHooks, code);
@@ -237,7 +260,13 @@ function renderRecent() {
 }
 function roomEvent() { window.dispatchEvent(new CustomEvent('vroom-room', { detail: room })); }
 
+function saveActive() {
+  if (room) localStorage.setItem('vroom:active', JSON.stringify({ code: room, id: me.id, at: me.at, seen: Date.now() }));
+}
 async function leave() {
+  localStorage.removeItem('vroom:active');
+  clearTimeout(rejoinTimer);
+  away.clear();
   stopRecording(true);
   releaseMic();
   try { await transport?.leave(); } catch {}
@@ -307,19 +336,75 @@ function system(text) {
   renderFeed();
 }
 
+// Cars that drop out (browser minimised, tunnel, app switch) stay listed as "away" for a few
+// minutes before they count as having left, so a quick look at the map doesn't kick anyone out.
+const AWAY_GRACE = 3 * 60 * 1000;
+const away = new Map();   // id -> { p, since }
+let quietUntil = 0;
+let present = [];
 function setMembers(list) {
-  const prevMembers = members;
-  const before = new Set(members.map((p) => p.id));
-  members = list.sort((a, b) => (a.at || 0) - (b.at || 0));
-  const now = new Set(members.map((p) => p.id));
+  const before = new Set([...present.map((p) => p.id), ...away.keys()]);
+  const now = new Set(list.map((p) => p.id));
   if (room) {
-    members.forEach((p) => { if (!before.has(p.id) && p.id !== me.id && before.size) system(`${p.name} joined`); });
-    prevMembers.forEach((p) => { if (!now.has(p.id)) system(`${p.name} left`); });
+    for (const p of list) {
+      if (away.has(p.id)) { away.delete(p.id); continue; }           // back again: no message
+      // Right after we (re)connect, the list fills in with people already here: not news.
+      if (!before.has(p.id) && p.id !== me.id && Date.now() > quietUntil) system(`${p.name} joined`);
+    }
+    for (const p of present) if (!now.has(p.id) && p.id !== me.id) away.set(p.id, { p, since: Date.now() });
   }
+  present = list;
+  showMembers();
+}
+function showMembers() {
+  members = [...present, ...[...away.values()].map((a) => ({ ...a.p, away: true }))].sort((a, b) => (a.at || 0) - (b.at || 0));
   $('members').innerHTML = members.map((p) =>
-    `<span class="av" style="--c:${colorFor(p.id)}" title="${esc(p.name)}${p.id === me.id ? ' (you)' : ''}">${esc(initial(p.name))}</span>`).join('');
-  $('memberCount').textContent = members.length === 1 ? 'just you so far' : `${members.length} cars`;
+    `<span class="av${p.away ? ' away' : ''}" style="--c:${colorFor(p.id)}" title="${esc(p.name)}${p.id === me.id ? ' (you)' : p.away ? ' (away)' : ''}">${esc(initial(p.name))}</span>`).join('');
+  const awayN = away.size;
+  $('memberCount').textContent = (present.length <= 1 && !awayN ? 'just you so far' : `${present.length} car${present.length === 1 ? '' : 's'}`) + (awayN ? ` · ${awayN} away` : '');
   fire(memberHooks, api.members());
+}
+setInterval(() => {
+  let changed = false;
+  for (const [id, a] of away) if (Date.now() - a.since > AWAY_GRACE) { away.delete(id); changed = true; if (room) system(`${a.p.name} left`); }
+  if (changed) showMembers();
+}, 10000);
+
+// ---------- one car per tab ----------
+const tabs = window.BroadcastChannel ? new BroadcastChannel('vroom-tabs') : null;
+if (tabs) tabs.onmessage = ({ data }) => { if (data && data.q === me.id && room) tabs.postMessage({ a: me.id }); };
+function idInUse(id) {
+  if (!tabs) return Promise.resolve(false);
+  return new Promise((res) => {
+    const done = (v) => { tabs.removeEventListener('message', h); clearTimeout(t); res(v); };
+    const h = ({ data }) => { if (data && data.a === id) done(true); };
+    const t = setTimeout(() => done(false), 350);
+    tabs.addEventListener('message', h);
+    tabs.postMessage({ q: id });
+  });
+}
+function newIdentity() {
+  me.id = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+  me.color = colorFor(me.id);
+  sessionStorage.setItem('vroom:id', me.id);
+}
+// checkConnection must not take over a room another tab of this device is in.
+function myActive() { const a = activeRoom(); return a && a.id === me.id ? a : null; }
+
+// ---------- staying connected ----------
+// Check the connection whenever the page comes back (un-minimised, screen on, network back) and
+// every few seconds while visible; reconnect to the same room as the same car if it dropped.
+let rejoinTimer = 0, rejoining = false, idChecked = false, joining = false;
+function scheduleRejoin(ms = 4000) { clearTimeout(rejoinTimer); rejoinTimer = setTimeout(checkConnection, ms); }
+async function checkConnection() {
+  const a = myActive();
+  if (!a || rejoining || joining || !idChecked) return;
+  if (room === a.code && transport?.healthy()) { saveActive(); return; }
+  rejoining = true;
+  try { await transport?.leave(true); } catch {}
+  transport = null;
+  await join(a.code, { rejoin: true });
+  rejoining = false;
 }
 
 // ---------- rendering ----------
@@ -568,5 +653,18 @@ export function initRooms() {
     status('You were invited to this room. Tap Join.');
   }
   if (!configured) status('Rooms need one-time setup (Supabase project details in config.js).');
-  window.addEventListener('pagehide', () => { try { transport?.leave(); } catch {} });
+  // Minimising or switching away does NOT leave the room: only the Leave button does.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkConnection(); });
+  window.addEventListener('pageshow', () => checkConnection());
+  window.addEventListener('online', () => checkConnection());
+  window.addEventListener('focus', () => checkConnection());
+  setInterval(() => { if (!document.hidden) checkConnection(); }, 8000);
+  // Came back after the browser reloaded the page: rejoin straight away, unless another open tab
+  // on this device is already that car (then this tab is a new car and joins normally).
+  const a = activeRoom();
+  idInUse(me.id).then((used) => {
+    idChecked = true;
+    if (used) { newIdentity(); return; }
+    if (a && (!fromLink || fromLink === a.code)) { $('joinCode').value = showCode(a.code); status(''); join(a.code, { rejoin: true }); }
+  });
 }
