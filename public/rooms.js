@@ -422,6 +422,9 @@ function initial(name) { return (String(name).trim()[0] || '?').toUpperCase(); }
 function time(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 function renderFeed() {
   const el = $('feed');
+  // The Dash screen shows the last few.
+  window.dispatchEvent(new CustomEvent('vroom-feed', { detail: feed.filter((m) => m.kind !== 'system').slice(-3)
+    .map((m) => ({ who: m.from === me.id ? 'You' : m.name, text: m.kind === 'voice' ? (m.streaming ? 'Talking…' : 'Voice message') : m.text })) }));
   if (!feed.length) { el.innerHTML = '<div class="empty">No messages yet. Tap a bubble or hold to talk.</div>'; return; }
   el.innerHTML = feed.map((m) => {
     if (m.kind === 'system') return `<div class="sys">${esc(m.text)}</div>`;
@@ -490,8 +493,12 @@ function gotHorn(m) {
   horn();
   system(`${m.name} honked`);
 }
+export function sendBubble(text) {
+  const m = send({ kind: 'bubble', text });
+  if (m) { add(valid(m), { quiet: true }); saveMessage(room, m); }
+}
 let myHornAt = 0;
-function honk() {
+export function honk() {
   if (!room || Date.now() - myHornAt < HORN_GAP) return;
   myHornAt = Date.now();
   send({ kind: 'horn' });
@@ -681,9 +688,7 @@ export function initRooms() {
   $('bubbles').innerHTML = BUBBLES.map((b) => `<button class="bubble">${esc(b)}</button>`).join('');
   $('bubbles').addEventListener('click', (e) => {
     const b = e.target.closest('.bubble');
-    if (!b) return;
-    const m = send({ kind: 'bubble', text: b.textContent });
-    if (m) { add(valid(m), { quiet: true }); saveMessage(room, m); }
+    if (b) sendBubble(b.textContent);
   });
   $('textForm').addEventListener('submit', (e) => {
     e.preventDefault();

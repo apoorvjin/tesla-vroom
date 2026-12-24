@@ -3,6 +3,7 @@
 const STEPS = [
   { view: 'drive', target: '.ri[data-view=drive]', title: 'Drive Sync', text: 'Tap Start and the engine sound follows your real speed: louder and higher revs as you speed up. Allow location when asked.' },
   { view: 'rev', target: '.ri[data-view=rev]', title: 'Rev Pad', text: 'Parked? Use it like a pedal: touch low for a blip, slide up to floor it.' },
+  { view: 'dash', target: '.ri[data-view=dash]', title: 'Dash', text: 'Your home screen for the road: clock, weather, speed and trip, directions, and shortcuts to maps and music. Tap Edit to choose your own.' },
   { view: 'sounds', target: '.ri[data-view=sounds]', title: 'Engine sounds', text: 'Tap a sound to hear it. The one you tap last becomes the engine for Drive Sync and the Rev Pad.' },
   { view: 'rooms', target: '.ri[data-view=rooms]', title: 'Car-to-car rooms', text: 'Create a room and share the QR code. Chat with bubbles, hold to talk and honk.' },
   { view: 'map', target: '.ri[data-view=map]', title: 'Convoy map', text: 'Turn on Share my location to see everyone in your room on a live map, with speed and distance to the leader.' },

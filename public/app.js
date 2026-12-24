@@ -3,6 +3,7 @@ import { initRooms } from './rooms.js';
 import { initTour } from './tour.js';
 import { showMap } from './convoy.js';
 import { watchLocation } from './geo.js';
+import { initDash } from './dash.js';
 
 const ICONS = {
   engine: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5.5l-1-1.5M16 5.5l1-1.5"/>',
@@ -349,7 +350,7 @@ function tick() {
 }
 
 // ---------- navigation: one view at a time ----------
-const VIEWS = ['drive', 'rev', 'sounds', 'rooms', 'map'];
+const VIEWS = ['drive', 'rev', 'dash', 'sounds', 'rooms', 'map'];
 let view = 'drive';
 let unread = 0;
 function show(v) {
@@ -399,6 +400,7 @@ applyTheme();
 
 renderGrid();
 showEngine();
+initDash(show);
 initRooms();
 show(new URLSearchParams(location.search).get('room') ? 'rooms' : localStorage.getItem('vroom:view'));
 initTour(show);

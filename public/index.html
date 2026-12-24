@@ -22,6 +22,7 @@
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M7 20h3l3-8 3 12 3-9 2 5h4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <button class="ri" data-view="drive"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/></svg>Drive</button>
     <button class="ri" data-view="rev"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1116 0"/><path d="M12 18l5-6"/></svg>Rev</button>
+    <button class="ri" data-view="dash"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M11 4v16M11 12h10"/></svg>Dash</button>
     <button class="ri" data-view="sounds"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Sounds</button>
     <button class="ri" data-view="rooms"><span class="dot" id="roomDot" hidden></span><span class="count" id="unread" hidden></span><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Rooms</button>
     <button class="ri" data-view="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
@@ -81,6 +82,56 @@
           </button>
           <p class="muted">Touch low for a light blip, slide up to floor it, let go to lift off.</p>
         </div>
+      </section>
+
+      <!-- ============ DASH ============ -->
+      <section class="view dash" data-view="dash" hidden>
+        <div class="dashtop">
+          <h1><small id="dashDate"></small><span id="dashTime"></span></h1>
+          <button id="dashWx" class="wx" aria-label="Weather. Tap to switch between Celsius and Fahrenheit" hidden><span id="wxIcon" aria-hidden="true"></span><span><b id="wxTemp"></b><small id="wxText" class="muted"></small></span></button>
+        </div>
+        <div class="dashgrid">
+          <div class="card dgo">
+            <div class="cardhead"><h3>Where to?</h3>
+              <div class="seg" id="navApp"><button data-n="google">Google</button><button data-n="waze">Waze</button><button data-n="apple">Apple</button></div></div>
+            <form id="destForm" class="textrow">
+              <input id="destText" maxlength="200" placeholder="Address or place" aria-label="Destination" autocomplete="off" />
+              <button id="destGo" class="btn primary">Go</button>
+            </form>
+            <div class="places"><button id="goHome" class="btn"></button><button id="goWork" class="btn"></button></div>
+          </div>
+          <div class="card dtrip">
+            <div class="cardhead"><div class="dspeed"><span id="dashSpeed">–</span> <small id="dashUnit" class="muted"></small></div>
+              <button id="tripReset" class="btn quiet">Reset trip</button></div>
+            <div class="stats">
+              <div><small class="muted">Distance</small><b id="tripDist"></b></div>
+              <div><small class="muted">Driving</small><b id="tripTime"></b></div>
+              <div><small class="muted">Average</small><b id="tripAvg"></b></div>
+              <div><small class="muted">Top</small><b id="tripTop"></b></div>
+            </div>
+            <p id="dashGpsNote" class="muted small status"></p>
+            <button id="dashGps" class="btn primary">Turn on speed, trip and weather</button>
+            <div class="loctip-slot" id="dashTip" hidden></div>
+          </div>
+          <div class="card dapps">
+            <div class="cardhead"><h3>Shortcuts</h3><div><button id="appsReset" class="btn quiet" hidden>Reset</button><button id="dashEdit" class="btn quiet" aria-pressed="false">Edit</button></div></div>
+            <div id="apps" class="apps"></div>
+          </div>
+          <div class="card droom">
+            <div id="dashRoomOut">
+              <h3>Your group</h3>
+              <p class="muted">Join a room to see messages from the other cars here.</p>
+              <button id="dashRoomJoin" class="btn">Open Rooms</button>
+            </div>
+            <div id="dashRoomIn" hidden>
+              <div class="cardhead"><h3>Your group</h3><button id="dashRoomOpen" class="btn quiet">Open chat</button></div>
+              <div id="dashFeed" class="dfeed" aria-live="polite"></div>
+              <div id="dashBubbles" class="dbub"><button class="bubble">On my way</button><button class="bubble">OK</button><button class="bubble">Wait for me</button><button class="bubble">Need to charge</button></div>
+              <button id="dashHorn" class="btn hornbtn">Horn</button>
+            </div>
+          </div>
+        </div>
+        <p class="muted small credit">Shortcuts open in a new tab. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, using your approximate location.</p>
       </section>
 
       <!-- ============ SOUNDS ============ -->
@@ -191,6 +242,16 @@
       <p class="muted">Scan with a phone to join from it. Handy for passengers, or if the car's microphone doesn't work: talk through your phone instead.</p>
       <div class="trow"><button id="copyInvite" class="btn">Copy link</button><button id="closeInvite" class="btn primary">Done</button></div>
     </div>
+  </div>
+
+  <div id="dashSheet" class="modal" hidden>
+    <form id="dashSheetForm" class="sheet dform" role="dialog" aria-labelledby="dashSheetTitle">
+      <h3 id="dashSheetTitle"></h3>
+      <label id="dashNameRow">Name<input id="dashName" maxlength="24" autocomplete="off" /></label>
+      <label><span id="dashValLabel"></span><input id="dashVal" maxlength="300" autocomplete="off" spellcheck="false" /></label>
+      <p id="dashSheetErr" class="status err" role="alert"></p>
+      <div class="trow"><button type="button" id="dashSheetCancel" class="btn">Cancel</button><button class="btn primary">Save</button></div>
+    </form>
   </div>
 
   <template id="locTip">
