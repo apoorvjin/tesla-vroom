@@ -1,6 +1,6 @@
 // Live voice: a real-time walkie-talkie between cars that turn it on. Each pair of cars opens a
 // direct audio link (WebRTC); the room connection only carries the set-up messages.
-// Your microphone is sent only while you hold a talk button. Voice clips are still sent as well,
+// Your microphone is sent only while you hold a talk button. Voice messages are still streamed as well,
 // so cars without a live link (or with live voice off) still hear you; cars that heard you live
 // don't play the clip again.
 //
@@ -22,7 +22,7 @@ export function liveOn() { return on; }
 export function heardLive(id) { return on && peers.get(id)?.pc.connectionState === 'connected'; }
 
 async function enable() {
-  if (!window.RTCPeerConnection) { status('This browser does not support live voice. Voice clips still work.'); $('liveVoice').checked = false; return; }
+  if (!window.RTCPeerConnection) { status('This browser does not support live voice. Hold to talk still works.'); $('liveVoice').checked = false; return; }
   try {
     const stream = await api.getMic();
     track = stream.getAudioTracks()[0].clone();

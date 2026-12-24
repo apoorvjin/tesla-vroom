@@ -9,7 +9,7 @@ A touch-friendly engine-sound site for a car's touchscreen browser.
 
 - **Car-to-Car Rooms**: create a room with a 6-character code, then invite others with a QR code or link. See who's in, tap quick bubbles, type messages when stopped, honk the horn on everyone's car, and hold to talk. Incoming messages can be read aloud, and engine sounds dip while someone talks.
   - **Convoy map**: cars that turn on *Share my location* appear on a live map with speed, distance and a "Stopped" tag; the car that has been in the room longest is the leader.
-  - **Live voice**: an instant walkie-talkie over direct links between cars (WebRTC). Voice clips still go out too, so nobody misses a message.
+  - **Live voice**: an instant walkie-talkie over direct links between cars (WebRTC). Hold-to-talk voice is still streamed too, so nobody misses a message.
   - **Saved messages**: typed messages and bubbles are kept for 24 hours (optional, see below), so late joiners see the chat.
   - **Stays connected**: minimising the browser (to look at the map, music, etc.) doesn't leave the room. The site rejoins automatically as the same car when it comes back or reloads, and others see a car that drops out as "away" for 3 minutes before it counts as left. Only the Leave button leaves.
   - **Phone companion**: scan the QR code with a phone to join from it, useful if the car's microphone doesn't work.
@@ -57,7 +57,7 @@ Rooms relay messages through [Supabase](https://supabase.com) Realtime (free pla
 
 4. Optional, for saved messages: open **SQL Editor → New query**, paste `supabase/setup.sql` and click **Run**. Without it rooms still work; messages just aren't kept.
 
-Saved messages last 24 hours and can only be read by someone who knows the room code. Voice clips, locations and horns are never stored. Voice clips are capped at 15 seconds. To test rooms locally without Supabase, open two tabs with `?transport=local`.
+Saved messages last 24 hours and can only be read by someone who knows the room code. Voice clips, locations and horns are never stored. Voice messages are streamed in small pieces while you talk (heard about half a second later), work across iPhone, Android, Tesla and desktop browsers, and are capped at 20 seconds. To test rooms locally without Supabase, open two tabs with `?transport=local`.
 
 ### Live voice on mobile networks
 

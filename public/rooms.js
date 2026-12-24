@@ -1,5 +1,6 @@
 // Car-to-car rooms: a group shares a room code; members see who's in, send quick bubbles or
-// typed messages, and talk push-to-talk (short voice clips, played walkie-talkie style).
+// typed messages, and talk push-to-talk (voice streamed in small pieces while you hold the button,
+// so others hear you almost straight away; see voice.js).
 // Messages relay through Supabase Realtime (broadcast + presence). Typed messages and bubbles
 // can also be kept for 24 hours (history.js); without that, a newcomer gets recent text from
 // members already there. Extras: convoy map (convoy.js), live voice (live.js), QR invites (invite.js).
@@ -9,14 +10,16 @@ import { loadHistory, saveMessage } from './history.js';
 import { initConvoy } from './convoy.js';
 import { initLive, setTalking, liveOn, heardLive } from './live.js';
 import { initInvite, openInvite } from './invite.js';
+import { audio, startCapture, playChunk, playClip, secondsUntil, toB64, fromB64 } from './voice.js';
 
 const BUBBLES = [
   'Hi everyone', 'On my way', 'Follow me', 'Pull over at next stop', 'Need to charge', 'Coffee break?',
   'OK', 'Wait for me', 'Hazard ahead', 'Police ahead', 'Slow down', 'Race you!',
 ];
 const MAX_TEXT = 200;
-const MAX_VOICE_S = 15;
-const MAX_AUDIO_B64 = 220000; // ~160 KB of audio
+const MAX_VOICE_S = 20;
+const MAX_AUDIO_B64 = 220000; // old-style clips from earlier versions of the site
+const MAX_CHUNK_B64 = 8000;   // one 0.4 s piece of a streamed voice message is about 4.3 KB
 const HORN_GAP = 2500;        // ms between horns from one car
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I lookalikes
 
@@ -135,6 +138,12 @@ function valid(m) {
     case 'voice':
       if (!str(m.audio, MAX_AUDIO_B64) || !str(m.mime, 60) || !/^audio\//.test(m.mime)) return null;
       return { ...base, kind: 'voice', audio: m.audio, mime: m.mime, dur: Math.min(MAX_VOICE_S + 1, Math.max(0, Number(m.dur) || 0)), live: m.live === true };
+    case 'vc': {
+      // One piece of a streamed voice message.
+      if (!str(m.clip, 64) || !Number.isInteger(m.seq) || m.seq < 0 || m.seq > 200) return null;
+      if (m.data !== undefined && !(typeof m.data === 'string' && m.data.length <= MAX_CHUNK_B64 && /^[A-Za-z0-9+/=]*$/.test(m.data))) return null;
+      return { ...base, kind: 'vc', clip: m.clip, seq: m.seq, data: m.data || '', end: m.end === true, live: m.live === true, dur: Math.min(MAX_VOICE_S + 1, Math.max(0, Number(m.dur) || 0)) };
+    }
     case 'horn':
     case 'locoff':
       return { ...base, kind: m.kind };
@@ -295,6 +304,7 @@ function receive(raw) {
   if (handlers[m.kind]) fire(handlers[m.kind], m);
   if (['loc', 'locoff', 'live', 'talk', 'rtc'].includes(m.kind)) return;
   if (m.kind === 'horn') return gotHorn(m);
+  if (m.kind === 'vc') return gotVoiceChunk(m);
   if (m.kind === 'hello') return answerHello(m);
   if (m.kind === 'history') {
     historyAnswered.add(m.to);
@@ -419,7 +429,7 @@ function renderFeed() {
     const who = `<span class="who">${mine ? 'You' : esc(m.name)} · ${time(m.ts)}</span>`;
     const av = `<span class="a" style="--c:${m.color || colorFor(m.from)}">${esc(initial(mine ? me.name : m.name))}</span>`;
     const body = m.kind === 'voice'
-      ? `<button class="playv" data-id="${esc(m.id)}">&#9654; Voice message · ${m.dur.toFixed(1)} s</button>`
+      ? `<button class="playv${m.streaming ? ' streaming' : ''}" data-id="${esc(m.id)}">${m.streaming ? '&#9679; Talking… ' + m.dur.toFixed(0) + ' s' : '&#9654; Voice message · ' + m.dur.toFixed(1) + ' s'}</button>`
       : `<span class="txt ${m.kind}">${esc(m.text)}</span>`;
     return `<div class="msg ${mine ? 'mine' : ''}">${av}<div>${who}<div>${body}</div></div></div>`;
   }).join('');
@@ -436,7 +446,7 @@ function speak(text) {
 let actx = null;
 function chirp() {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = audio();
     const t = actx.currentTime;
     [880, 1320].forEach((f, i) => {
       const o = actx.createOscillator(), g = actx.createGain();
@@ -453,7 +463,7 @@ function chirp() {
 // Horn: a two-tone car horn, played on every car in the room.
 function horn() {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = audio();
     if (actx.state === 'suspended') actx.resume();
     const t = actx.currentTime;
     const out = actx.createGain();
@@ -495,6 +505,12 @@ function queueVoice(m) { voiceQueue.push(m); if (!playing) playNext(); }
 function playNext() {
   const m = voiceQueue.shift();
   if (!m) { playing = null; duck(false); return; }
+  if (m.chunks) {
+    playing = true;
+    duck(true);
+    playClip(m.chunks).then(playNext);
+    return;
+  }
   const bytes = Uint8Array.from(atob(m.audio), (c) => c.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: m.mime }));
   const a = new Audio(url);
@@ -505,73 +521,123 @@ function playNext() {
   a.onerror = done;
   a.play().catch(done);
 }
+// A piece of someone's voice message: show it in the feed and play it as it arrives.
+let duckTimer = 0;
+function gotVoiceChunk(c) {
+  let m = feed.find((x) => x.id === c.clip && x.kind === 'voice');
+  if (!m) {
+    if (seenIds.has(c.clip)) return;
+    seenIds.add(c.clip);
+    m = { id: c.clip, from: c.from, name: c.name, ts: c.ts, color: c.color, kind: 'voice', chunks: [], dur: 0, streaming: true, live: c.live };
+    feed.push(m);
+    feed.sort((a, b) => a.ts - b.ts);
+    if (feed.length > 80) feed.splice(0, feed.length - 80);
+    window.dispatchEvent(new Event('vroom-msg'));
+  }
+  if (c.data) m.chunks[c.seq] = fromB64(c.data);
+  m.dur = Math.max(m.dur, c.dur);
+  clearTimeout(m.stale);
+  if (c.end) m.streaming = false;
+  else m.stale = setTimeout(() => { m.streaming = false; renderFeed(); }, 3000); // in case the last piece got lost
+  renderFeed();
+  if (!c.data || !$('autoPlay').checked || (c.live && heardLive(c.from))) return;
+  const end = playChunk(c.clip, c.seq, m.chunks[c.seq]);
+  duck(true);
+  clearTimeout(duckTimer);
+  duckTimer = setTimeout(() => { if (!playing) duck(false); }, secondsUntil(end) * 1000 + 200);
+}
 // Lower the engine sounds while someone is talking.
 function duck(on) { window.dispatchEvent(new CustomEvent('vroom-duck', { detail: on })); }
 
 // ---------- push to talk ----------
-let stream = null, rec = null, chunks = [], recStart = 0, recTimer = null;
-function pickMime() {
-  const opts = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4'];
-  return (window.MediaRecorder && opts.find((t) => MediaRecorder.isTypeSupported(t))) || '';
+let stream = null, rec = null, recStart = 0, recTimer = null;
+const isTesla = /Tesla\//.test(navigator.userAgent);
+function micError(e) {
+  if (e && e.name === 'NotAllowedError') {
+    return /iPhone|iPad/.test(navigator.userAgent)
+      ? 'Microphone is blocked. iPhone: Settings → Apps → Safari → Microphone → Allow (or Ask), then reload this page.'
+      : 'Microphone is blocked. Allow it for this site in the browser settings, then reload.';
+  }
+  if (e && e.name === 'NotFoundError') return 'No microphone found on this device.';
+  return e?.message || 'Could not use the microphone.';
 }
+const NO_MIC = isTesla
+  ? 'The Tesla browser doesn\'t let websites use the microphone. You\'ll still hear everyone. To talk, open this room on your phone: tap Invite and scan the code.'
+  : 'This browser does not let websites use the microphone. You\'ll still hear others, and bubbles and typed messages work.';
 async function getMic() {
-  if (stream) return stream;
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('This browser does not let websites use the microphone. Bubbles and typed messages still work.');
-  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  if (stream && stream.getAudioTracks().some((t) => t.readyState === 'live')) return stream;
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error(NO_MIC);
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   return stream;
 }
 function releaseMic() { stream?.getTracks().forEach((t) => t.stop()); stream = null; }
 async function startRecording() {
   if (rec) return;
-  try { await getMic(); } catch (e) {
-    $('pttNote').textContent = e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it for this site in the browser settings.' : e.message;
+  audio(); // create the audio output inside the tap, so iPhones allow it
+  try { await getMic(); } catch (e) { $('pttNote').textContent = micError(e); return; }
+  if (!pttHeld) return; // let go before the mic was ready
+  const clip = mid();
+  let seq = 0, sent = 0;
+  const live = liveOn();
+  const mine = { id: clip, from: me.id, name: me.name, ts: Date.now(), color: me.color, kind: 'voice', chunks: [], dur: 0, streaming: true };
+  rec = { clip, mine, cap: null, stopping: false };
+  seenIds.add(clip);
+  feed.push(mine);
+  const r = rec;
+  try {
+    r.cap = await startCapture(stream, (bytes, secs) => {
+      sent += secs;
+      mine.chunks[seq] = bytes;
+      mine.dur = sent;
+      send({ kind: 'vc', clip, seq: seq++, data: toB64(bytes), live, dur: Math.round(sent * 10) / 10, end: false });
+      renderFeed();
+    });
+  } catch (e) {
+    rec = null;
+    feed.splice(feed.indexOf(mine), 1);
+    $('pttNote').textContent = 'Could not start recording: ' + (e?.message || e);
     return;
   }
-  if (!pttHeld) return; // let go before the mic was ready
-  const mime = pickMime();
-  rec = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 24000 });
-  chunks = [];
-  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  rec.onstop = finishRecording;
-  rec.start();
+  if (r.stopping || !pttHeld) { finishRecording(r); return; }
   recStart = performance.now();
   pttEls().forEach((b) => b.classList.add('rec'));
   duck(true);
   setTalking(true);
+  renderFeed();
   recTimer = setInterval(() => {
     const s = (performance.now() - recStart) / 1000;
-    $('ptt').querySelector('span').textContent = `Recording ${s.toFixed(0)} s · let go to send`;
+    $('ptt').querySelector('span').textContent = `Talking ${s.toFixed(0)} s · let go to stop`;
     $('pttRail').querySelector('span').textContent = `${s.toFixed(0)} s`;
     if (s >= MAX_VOICE_S) stopRecording();
   }, 200);
 }
-let cancelled = false;
 function stopRecording(cancel = false) {
   if (!rec) return;
-  cancelled = cancel;
-  clearInterval(recTimer);
-  try { rec.stop(); } catch {}
+  rec.stopping = true;
+  rec.cancel = cancel;
+  if (rec.cap) finishRecording(rec);
 }
-async function finishRecording() {
-  const r = rec;
-  rec = null;
+function finishRecording(r) {
+  if (r.done) return;
+  r.done = true;
+  if (rec === r) rec = null;
+  clearInterval(recTimer);
+  r.cap?.stop();
   setTalking(false);
   pttEls().forEach((b) => b.classList.remove('rec'));
   $('ptt').querySelector('span').textContent = 'Hold to talk';
   $('pttRail').querySelector('span').textContent = 'Talk';
   duck(false);
-  const dur = (performance.now() - recStart) / 1000;
-  if (cancelled || dur < 0.5) { if (!cancelled) $('pttNote').textContent = 'Hold the button while you talk.'; return; }
-  const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
-  const b64 = await new Promise((res) => {
-    const fr = new FileReader();
-    fr.onload = () => res(String(fr.result).split(',')[1] || '');
-    fr.readAsDataURL(blob);
-  });
-  if (b64.length > MAX_AUDIO_B64) { $('pttNote').textContent = 'That clip was too long to send.'; return; }
-  const m = send({ kind: 'voice', live: liveOn(), audio: b64, mime: blob.type.split(';')[0] || 'audio/webm', dur: Math.round(dur * 10) / 10 });
-  if (m) add(valid(m), { quiet: true });
-  $('pttNote').textContent = '';
+  const m = r.mine;
+  m.streaming = false;
+  const seq = m.chunks.length;
+  // The last piece was sent by stop(); this tells everyone the message is complete.
+  send({ kind: 'vc', clip: r.clip, seq, live: liveOn(), dur: Math.round(m.dur * 10) / 10, end: true });
+  if (!r.cancel && m.dur < 0.4) {
+    feed.splice(feed.indexOf(m), 1);
+    $('pttNote').textContent = 'Hold the button while you talk.';
+  } else $('pttNote').textContent = '';
+  renderFeed();
 }
 let pttHeld = false;
 const pttEls = () => [$('ptt'), $('pttRail')];
@@ -639,8 +705,9 @@ export function initRooms() {
     ptt.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   $('micTest').addEventListener('click', async () => {
+    audio();
     try { await getMic(); $('pttNote').textContent = 'Microphone works. Hold the button to talk.'; }
-    catch (e) { $('pttNote').textContent = e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it for this site in the browser settings.' : e.message; }
+    catch (e) { $('pttNote').textContent = micError(e); }
   });
   ['readAloud', 'autoPlay'].forEach((id) => {
     const saved = localStorage.getItem('vroom:' + id);
